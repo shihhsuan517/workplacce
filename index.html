@@ -427,7 +427,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-11-26g';
+const APP_VER='2026-11-30a';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -829,7 +829,7 @@ $('btnAddPt').onclick=()=>{
 };
 
 const TPL={adult:'成人一般',peds:'兒科',ami:'AMI',hf:'HF'};
-const TABS=[['overview','總覽'],['basic','基本資料'],['lines','管路'],['meds','用藥'],['drip','輸注速算'],['tpn','TPN／營養'],['vs','生命徵象／血糖'],['io','I/O'],['lab','檢驗'],['micro','抗微生物圖譜'],['exam','檢查報告'],['consult','會診'],['rt','呼吸治療'],['soap','SOAP'],['rules','劑量規則'],['ai','AI 判讀']];
+const TABS=[['overview','總覽'],['basic','基本資料'],['lines','管路'],['meds','用藥'],['drip','輸注速算'],['tpn','TPN／營養'],['vs','生命徵象／血糖'],['vax','疫苗'],['io','I/O'],['lab','檢驗'],['micro','抗微生物圖譜'],['exam','檢查報告'],['consult','會診'],['rt','呼吸治療'],['soap','SOAP'],['rules','劑量規則'],['ai','AI 判讀']];
 
 function curPatient(){return S.archive?S.archive.patient:S.data.patients.find(p=>p.id===S.selId)||null;}
 
@@ -846,7 +846,7 @@ function renderMain(){
     ${p.wt?' · '+esc(p.wt)+' kg':''}${bwMeta(p)?' · '+bwMeta(p):''} · ${TPL[p.template]} 範本</div></div>
     <span style="flex:1"></span>${ro?'':`<button id="btnEditMode" class="${S.editMode?'danger':''}">${S.editMode?'完成刪除':'✏️ 刪除模式'}</button><button id="btnDischarge">移到舊病患</button>${S.editMode?'<button id="btnDelPt" class="danger">刪除病患</button>':''}`}</div>
     ${S.editMode&&!ro?'<div class="banner">刪除模式：點各分頁的 ✕ 刪除單筆資料。誤刪可以按右上角「復原」。</div>':''}`;
-  h+=`<div class="tabs">${TABS.filter(([k])=>k!=='tpn'||hasTPN(p)||hasFeed(p)||S.tab==='tpn').map(([k,t])=>`<button class="tab ${S.tab===k?'on':''}" data-tab="${k}">${t}</button>`).join('')}</div>`;
+  h+=`<div class="tabs">${TABS.filter(([k])=>(k!=='tpn'||hasTPN(p)||hasFeed(p)||S.tab==='tpn')&&(k!=='vax'||p.template==='peds'||(p.vax||[]).length||S.tab==='vax')).map(([k,t])=>`<button class="tab ${S.tab===k?'on':''}" data-tab="${k}">${t}</button>`).join('')}</div>`;
   h+=`<div id="tabBody">${renderIssueBar(p,S.tab,ro)}${renderTab(p,ro)}</div>`;
   m.innerHTML=h;
   if(!ro&&S._abxSig!==undefined&&ptAbxSig()!==S._abxSig)renderList();
@@ -872,6 +872,7 @@ function renderMain(){
   if(S.tab==='ai')bindAI(p,ro);
   if(S.tab==='rules')bindRules(p,ro);
   if(S.tab==='lines')bindLines(p,ro);
+  if(S.tab==='vax')bindVax(p,ro);
   if(S.tab==='tpn')bindTPN(p,ro);
   if(S.tab==='io')bindIO(p,ro);
   if(S.tab==='vs'&&$('btnVSCopy'))$('btnVSCopy').onclick=()=>copyMsg(vsSoapTxt(p),'已複製 Vital sign');
@@ -984,6 +985,7 @@ function renderTab(p,ro){
   if(S.tab==='ai')return renderAI(p,ro);
   if(S.tab==='rules')return renderRules(p,ro);
   if(S.tab==='lines')return renderLines(p,ro);
+  if(S.tab==='vax')return renderVax(p,ro);
   if(S.tab==='tpn')return renderTPN(p,ro);
   if(S.tab==='io')return renderIO(p,ro);
   if(S.tab==='vs')return renderVSTab(p,ro);
@@ -2538,7 +2540,7 @@ function previewDuty(txt){const A=dutyAssess(txt);
     p.dx=A;p.dxSrc=`ICU Duty Note ${dt[0]?dt[1]+'/'+dt[2]+'/'+dt[3]+' '+dt[4]:''}`.trim();p.updatedAt=new Date().toISOString();
     closePaste();S.archive=null;S.selId=p.id;S.tab='basic';markDirty();renderList();renderMain();toast('已更新診斷／病況簡述（可按 ↶ 復原）');};}
 function pasteKind(t){if(!t||!t.trim())return '';
-  const K=[[isDutyNote,'ICU Duty Note（只取 Assessment）'],[isCloudMed,'雲端藥歷'],[isOrderSheet,'醫囑列印紀錄'],[isLabReport,'檢驗報告'],[isMicro,'培養／抗微生物圖譜'],[isLineRecord,'管路紀錄'],[isIOSummary,'攝入排出（班別摘要）'],[isNurseRecord,'護理記錄'],[isIOHourly,'I/O 明細'],[isRTRecord,'呼吸治療紀錄'],[isProgress,'病程紀錄'],[isAdmission,'入院紀錄'],[isConsultText,'會診'],[isExamText,'檢查報告']];
+  const K=[[isDutyNote,'ICU Duty Note（只取 Assessment）'],[isCloudMed,'雲端藥歷'],[isOrderSheet,'醫囑列印紀錄'],[isLabReport,'檢驗報告'],[isVaxRec,'疫苗接種紀錄'],[isMicro,'培養／抗微生物圖譜'],[isLineRecord,'管路紀錄'],[isIOSummary,'攝入排出（班別摘要）'],[isNurseRecord,'護理記錄'],[isIOHourly,'I/O 明細'],[isRTRecord,'呼吸治療紀錄'],[isProgress,'病程紀錄'],[isAdmission,'入院紀錄'],[isConsultText,'會診'],[isExamText,'檢查報告']];
   for(const [f,l] of K){try{if(f(t))return l;}catch(e){}}return '病人資訊列／目前用藥';}
 let _pkT=null;
 function closePaste(){$('pasteOv').classList.add('hidden');$('pasteText').value='';$('pasteKind').innerHTML='';$('pastePreview').innerHTML='';lastParse=null;}
@@ -2592,6 +2594,7 @@ $('btnParsePaste').onclick=()=>{
   if(isCloudMed($('pasteText').value)){previewCloud($('pasteText').value);return;}
   if(isOrderSheet($('pasteText').value)){previewOrders($('pasteText').value);return;}
   if(isLabReport($('pasteText').value)){previewLab($('pasteText').value);return;}
+  if(isVaxRec($('pasteText').value)){previewVax($('pasteText').value);return;}
   if(isMicro($('pasteText').value)){previewMicro($('pasteText').value);return;}
   if(isLineRecord($('pasteText').value)){previewLines($('pasteText').value);return;}
   if(isIOSummary($('pasteText').value)){previewIOSum($('pasteText').value);return;}
@@ -2644,7 +2647,7 @@ $('btnParsePaste').onclick=()=>{
 const ymdOf=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 // 複方括號（如 Cefoperazone 2000mg+Sulbactam 2000mg）取成分名
 function comboOf(nm){const m=nm.match(/[（(]([^()（）]*\+[^()（）]*)[)）]/);if(!m)return '';const w=m[1].split('+').map(x=>(x.trim().match(/^[A-Za-z][A-Za-z\-]+/)||[''])[0]).filter(Boolean);return w.length>1?w.map(x=>x[0].toUpperCase()+x.slice(1).toLowerCase()).join('/'):'';}
-function isOrderSheet(t){return /列印時間/.test(t)&&/藥品名稱/.test(t);}
+function isOrderSheet(t){return /列印時間/.test(t)&&/(藥品名稱|醫囑名稱)/.test(t);}
 const ORD_CACHE=new WeakMap();
 function ordersOf(p){
   const srcs=(p&&p.orderSources)||[];if(!srcs.length)return null;
@@ -6475,6 +6478,49 @@ function previewLines(txt){
     if(!p){p=newPatient();S.data.patients.push(p);}ensurePatient(p);
     const r=mergeLines(p,L);p.updatedAt=new Date().toISOString();closePaste();S.archive=null;S.selId=p.id;S.tab='lines';markDirty();renderList();renderMain();
     toast(`${isNew?'已新增病患並':'已'}加入管路 ${r.add} 筆${r.upd?`、更新 ${r.upd} 筆`:''}`);};
+}
+
+/* =====================================================================
+   疫苗接種紀錄（健保雲端：日期 疫苗 劑別 疫苗中文 批號類型 機構代碼 機構名稱 …）
+   去識別：只存日期、疫苗代碼、劑別、中文名、公費／自費；不存機構代碼、機構名稱、下載時間、機台
+   ===================================================================== */
+const VAX_ROW=/^\s*(\d{7})\t([^\t]+)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t/;
+function isVaxRec(t){t=String(t||'');return /疫苗中文/.test(t)&&/劑別/.test(t)||t.split(/\r?\n/).filter(l=>VAX_ROW.test(l)&&/疫苗/.test(l)).length>=1&&/疫苗/.test(t)&&!/藥品名稱|檢驗項目/.test(t);}
+function parseVax(t){const out=[];String(t||'').replace(/\r/g,'').split('\n').forEach(l=>{const m=l.match(VAX_ROW);if(!m)return;
+  const y=+m[1].slice(0,3)+1911,mo=m[1].slice(3,5),d=m[1].slice(5,7);out.push({date:`${y}-${mo}-${d}`,code:m[2].trim(),dose:m[3].trim(),name:m[4].trim(),pay:m[5].trim()});});
+  return out.sort((a,b)=>a.date.localeCompare(b.date));}
+function mergeVax(p,L){p.vax=p.vax||[];let add=0;L.forEach(x=>{if(!p.vax.some(y=>y.date===x.date&&y.code===x.code&&y.dose===x.dose)){p.vax.push(x);add++;}});p.vax.sort((a,b)=>a.date.localeCompare(b.date));return add;}
+function vaxAge(p,date){if(!p.dob)return '';const b=new Date(p.dob+'T00:00:00'),d=new Date(date+'T00:00:00'),days=Math.round((d-b)/864e5);if(days<0)return '出生前';
+  if(days<60)return `出生後 ${days} 天`;let mo=(d.getFullYear()-b.getFullYear())*12+d.getMonth()-b.getMonth();if(d.getDate()<b.getDate())mo--;
+  return mo<24?`${mo} 個月${days<365?`（${days} 天）`:''}`:`${Math.floor(mo/12)} 歲 ${mo%12} 個月`;}
+function previewVax(txt){
+  const L=parseVax(txt);let def=pasteTarget||(S.selId&&!S.archive?S.selId:'new');
+  const opts=[['new','＋ 新增為新病患']].concat(sortedPatients().map(x=>[x.id,`加入：${x.bed||'（未填床號）'} ${x.code||''}`]));
+  $('pastePreview').innerHTML=`<div class="card" style="margin-top:12px"><div class="row"><b>加入到</b>
+    <select id="pasteTargetSel" style="width:auto;min-width:260px">${opts.map(([v,t])=>`<option value="${v}" ${v===def?'selected':''}>${esc(t)}</option>`).join('')}</select></div>
+    <div class="small mute" style="margin-top:6px">判斷為疫苗接種紀錄 ${L.length} 筆。只存日期、疫苗、劑別、中文名與公費／自費；機構代碼與名稱、下載時間、機台不保留。紀錄沒有病歷號，請確認上方病人。</div></div>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>日期</th><th>疫苗</th><th>劑別</th><th>中文名</th><th>類型</th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.date)}</td><td><b>${esc(x.code)}</b></td><td>${esc(x.dose)}</td><td>${esc(x.name)}</td><td>${esc(x.pay)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="pri" id="btnDoImport" ${L.length?'':'disabled'}>確認加入</button></div>`;
+  $('btnDoImport').onclick=()=>{const tid=$('pasteTargetSel').value;let p=tid!=='new'?S.data.patients.find(x=>x.id===tid):null;const isNew=!p;
+    if(!p){p=newPatient();p.template='peds';S.data.patients.push(p);}ensurePatient(p);snapshot(p,'加入疫苗紀錄');
+    const n=mergeVax(p,L);p.updatedAt=new Date().toISOString();closePaste();S.archive=null;S.selId=p.id;S.tab='vax';markDirty();renderList();renderMain();
+    toast(`${isNew?'已新增病患並':'已'}加入疫苗紀錄 ${n} 筆${L.length-n?`（${L.length-n} 筆重複略過）`:''}`);};
+}
+function renderVax(p,ro){
+  const V=p.vax||[];let h=`<div class="row" style="margin-bottom:10px">${ro?'':'<button class="pri" id="btnVaxPaste">📋 貼上疫苗接種紀錄</button>'}<button id="btnVaxCopy" ${V.length?'':'disabled'}>複製疫苗紀錄</button></div>`;
+  if(!V.length)return h+'<div class="todo">還沒有疫苗紀錄。把健保雲端「疫苗」頁的表格（含表頭：日期、疫苗、劑別、疫苗中文…）整段貼上即可。</div>';
+  const by={};V.forEach(x=>(by[x.code]=by[x.code]||[]).push(x));
+  h+=`<div class="card"><h3>接種紀錄 <span class="small mute">共 ${V.length} 劑${p.dob?'・接種年齡依出生日期計算':'・基本資料未填出生日期，無法算接種年齡'}</span></h3>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>日期</th><th>接種年齡</th><th>疫苗</th><th>劑別</th><th>中文名</th><th>類型</th>${S.editMode&&!ro?'<th></th>':''}</tr></thead><tbody>
+    ${V.slice().reverse().map(x=>{const i=V.indexOf(x);return `<tr><td style="white-space:nowrap">${esc(x.date)}</td><td class="small">${esc(vaxAge(p,x.date))}</td><td><b>${esc(x.code)}</b></td><td>第 ${esc(x.dose)} 劑</td><td>${esc(x.name)}</td><td class="small">${esc(x.pay)}</td>${S.editMode&&!ro?`<td><button class="xdel" data-vaxdel="${i}">✕</button></td>`:''}</tr>`;}).join('')}
+    </tbody></table></div></div>
+    <div class="card"><h3>依疫苗整理</h3>${Object.entries(by).map(([c,L])=>`<div class="kv"><span class="k"><b>${esc(c)}</b> ${esc(L[0].name)}</span><span>${L.map(x=>`第 ${esc(x.dose)} 劑 ${esc(x.date.slice(5).replace('-','/'))}`).join('　')}</span></div>`).join('')}</div>`;
+  return h;}
+function vaxText(p){return (p.vax||[]).map(x=>`${x.date} ${x.code} 第${x.dose}劑 ${x.name}（${x.pay}）${p.dob?' '+vaxAge(p,x.date):''}`).join('\n');}
+function bindVax(p,ro){
+  if($('btnVaxPaste'))$('btnVaxPaste').onclick=()=>openPaste(p.id);
+  if($('btnVaxCopy'))$('btnVaxCopy').onclick=()=>copyMsg(vaxText(p),'已複製疫苗紀錄');
+  document.querySelectorAll('[data-vaxdel]').forEach(b=>b.onclick=async()=>{const x=p.vax[+b.dataset.vaxdel];if(!x||!await ask('刪除疫苗紀錄',`刪除 ${x.date} ${x.code} 第 ${x.dose} 劑？`))return;snapshot(p,'刪除疫苗紀錄');p.vax.splice(+b.dataset.vaxdel,1);markDirty();renderMain();});
 }
 
 /* =====================================================================
