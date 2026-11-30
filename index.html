@@ -60,10 +60,10 @@ aside .list{overflow-y:auto;flex:1;padding:6px}
 .pitem{padding:9px 11px;border-radius:9px;cursor:pointer;margin-bottom:3px;border:1px solid transparent}
 .bedgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:2px 2px 8px}
 .bedhd{font-size:12px;font-weight:700;color:var(--mute);padding:6px 4px 4px;letter-spacing:.5px}
-.bedcell{height:78px;box-sizing:border-box;border:1.5px solid var(--line,#d9dee5);border-radius:10px;padding:6px 8px;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;background:var(--card,#fff);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-.bedcell .bn{font-size:22px;font-weight:800;line-height:1.1;color:var(--navy)}
+.bedcell{height:84px;box-sizing:border-box;border:1.5px solid var(--line,#d9dee5);border-radius:10px;padding:6px 8px;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;background:var(--card,#fff);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.bedcell .bn{font-size:15px;font-weight:800;line-height:1.2;color:var(--navy)}
 .bedcell .bc{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bedcell .bx{font-size:11px;display:flex;gap:4px;align-items:center;white-space:nowrap;overflow:hidden}
+.bedcell .bx{font-size:11px;display:flex;flex-wrap:wrap;gap:3px;align-items:center;max-height:38px;overflow:hidden}
 .bedcell:hover{background:var(--chip)}
 .bedcell.on{background:var(--navy);border-color:var(--navy);color:#fff}.bedcell.on .bn{color:#fff}
 .pnav{display:flex;gap:6px;align-items:center}.pnav button{min-width:96px}
@@ -238,8 +238,7 @@ tr.old td{opacity:.5;text-decoration:line-through}
   aside:not(.tools-open) .mtool{display:none!important}
   #ptCount{display:none}
   .bedgrid{display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:8px;padding:2px 2px 8px;scroll-snap-type:x proximity}
-  .bedcell{flex:0 0 96px;height:68px;scroll-snap-align:start}
-  .bedcell .bn{font-size:20px}
+  .bedcell{flex:0 0 118px;height:84px;scroll-snap-align:start}
   .bedhd{padding:4px 4px 2px}
 }
 </style>
@@ -445,7 +444,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-11-30g';
+const APP_VER='2026-11-30h';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -795,6 +794,9 @@ function ptAbx(p){
   return (p.medList||[]).filter(m=>m.abx&&!m.expired&&!ABX_NONSYS.has((m.route||'').toUpperCase())&&!['TOPI','GARG','OD','OS','OU','AD','AS','AU','WETT','VAG','NASA','SPRA','LOC'].includes((m.route||'').toUpperCase()))
     .map(m=>({name:m.generic?String(m.generic).split(/\s*[\/+,]\s*/).map(w=>w.split(/\s+/).filter(x=>x&&!ABX_SALT.test(x)&&!/\d/.test(x)).join(' ')).filter(Boolean).map(w=>w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).join('/'):abxShort(m.name||m.display),dot:m.dot||null})).sort((a,b)=>(b.dot||0)-(a.dot||0));
 }
+const ABX_ABBR={'cefazolin':'CFZ','cefuroxime':'CXM','ceftriaxone':'CRO','cefotaxime':'CTX','ceftazidime':'CAZ','cefepime':'FEP','cefoperazone/sulbactam':'CFP/SUL','ceftazidime/avibactam':'CZA','ceftolozane/tazobactam':'C/T','cefoxitin':'FOX','cefmetazole':'CMZ','flomoxef':'FMOX','cefiderocol':'FDC','ertapenem':'ETP','imipenem/cilastatin':'IPM','imipenem':'IPM','meropenem':'MEM','doripenem':'DOR','piperacillin/tazobactam':'TZP','ampicillin':'AMP','ampicillin/sulbactam':'SAM','amoxicillin':'AMX','amoxicillin/clavulanate':'AMC','oxacillin':'OXA','penicillin':'PEN','aztreonam':'ATM','vancomycin':'VAN','teicoplanin':'TEC','linezolid':'LZD','daptomycin':'DAP','tigecycline':'TGC','minocycline':'MIN','doxycycline':'DOX','levofloxacin':'LVX','moxifloxacin':'MXF','ciprofloxacin':'CIP','azithromycin':'AZM','clarithromycin':'CLR','erythromycin':'ERY','metronidazole':'MTZ','clindamycin':'CLI','gentamicin':'GEN','amikacin':'AMK','tobramycin':'TOB','colistin':'COL','colistimethate':'COL','polymyxin b':'PMB','sulfamethoxazole/trimethoprim':'SXT','fosfomycin':'FOF','rifampin':'RIF','rifampicin':'RIF','fluconazole':'FLC','voriconazole':'VRC','posaconazole':'POS','isavuconazole':'ISA','micafungin':'MCF','anidulafungin':'AFG','caspofungin':'CAS','amphotericin b':'AMB','acyclovir':'ACV','ganciclovir':'GCV','oseltamivir':'OST','peramivir':'PRV','cefixime':'CFM'};
+function abxAbbr(n){const k=String(n||'').toLowerCase().replace(/\s+/g,' ').trim();if(ABX_ABBR[k])return ABX_ABBR[k];const f=Object.keys(ABX_ABBR).find(x=>k.startsWith(x));if(f)return ABX_ABBR[f];
+  return k.split('/').map(w=>w.trim().slice(0,4)).map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join('/');}
 function ptAbxHTML(p){
   const L=ptAbx(p);if(!L.length)return '';
   const tag=x=>`<span class="tag t-abx" style="font-size:11.5px;padding:1px 6px">${esc(x.name)}${x.dot?' D'+x.dot:''}</span>`;
@@ -834,9 +836,9 @@ function renderList(){
   const groups=[];list.forEach(p=>{const k=grp?(docCode(p)||'未填主治'):(bedSplit(p.bed).w||'其他');let g=groups.find(x=>x.k===k);if(!g)groups.push(g={k,L:[]});g.L.push(p);});
   $('ptList').innerHTML=groups.map(g=>`<div class="bedhd">${esc(g.k)}</div><div class="bedgrid">${g.L.map(p=>{const bs=bedSplit(p.bed),dc=docCode(p),ab=ptAbx(p),iss=(p.issues||[]).filter(x=>x.status==='待討論').length;
     return `<div class="bedcell ${p.id===S.selId&&!S.archive?'on':''}" data-id="${p.id}" title="${esc((p.bed||'')+' '+(p.code||'')+(ab.length?'｜'+ab.map(x=>x.name+(x.dot?' D'+x.dot:'')).join('、'):''))}">
-      <div class="bn">${grp&&bs.w?`<span style="font-size:12px;font-weight:600">${esc(bs.w)} </span>`:''}${esc(bs.n)}</div>
+      <div class="bn">${grp&&bs.w?`<span style="font-size:11px;font-weight:600">${esc(bs.w)} </span>`:''}${esc(bs.n)}${ab.length&&dc&&!grp?`<span class="mute" style="float:right;font-size:11px;font-weight:600">${esc(dc)}</span>`:''}</div>
       <div class="bc">${esc(p.code||'')}${p.code?'':'<span class="mute">（未填代號）</span>'}</div>
-      <div class="bx">${ab.length?`<span class="tag t-abx" style="font-size:11px;padding:0 5px">${ab.length} 抗生素</span>`:''}${dc&&!grp?`<span class="mute">${esc(dc)}</span>`:''}${iss?`<span title="待討論 ${iss} 項">📌${iss}</span>`:''}</div></div>`;}).join('')}</div>`).join('')||`<div class="small mute" style="padding:12px">${q||S.docF?'找不到符合的病患':'尚無在院病患'}</div>`;
+      <div class="bx">${ab.slice(0,ab.length>3?2:3).map(x=>`<span class="tag t-abx" style="font-size:10.5px;padding:0 4px">${esc(abxAbbr(x.name))}${x.dot?' D'+x.dot:''}</span>`).join('')}${ab.length>3?`<span class="tag t-abx" style="font-size:10.5px;padding:0 4px">+${ab.length-2}</span>`:''}${!ab.length&&dc&&!grp?`<span class="mute">${esc(dc)}</span>`:''}${iss?`<span title="待討論 ${iss} 項">📌${iss}</span>`:''}</div></div>`;}).join('')}</div>`).join('')||`<div class="small mute" style="padding:12px">${q||S.docF?'找不到符合的病患':'尚無在院病患'}</div>`;
   requestAnimationFrame(()=>{const c=document.querySelector('.bedcell.on');if(c&&window.matchMedia&&window.matchMedia('(max-width:720px)').matches){const g=c.parentElement;g.scrollLeft=Math.max(0,c.offsetLeft-g.offsetLeft-(g.clientWidth-c.offsetWidth)/2);}});
   $('ptCount').textContent=`在院 ${S.data.patients.length} 位`;
   S._abxSig=ptAbxSig();
