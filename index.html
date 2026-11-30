@@ -427,7 +427,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-11-30d';
+const APP_VER='2026-11-30e';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -846,7 +846,7 @@ function renderMain(){
     ${p.wt?' · '+esc(p.wt)+' kg':''}${bwMeta(p)?' · '+bwMeta(p):''} · ${TPL[p.template]} 範本</div></div>
     <span style="flex:1"></span>${ro?'':`<button id="btnEditMode" class="${S.editMode?'danger':''}">${S.editMode?'完成刪除':'✏️ 刪除模式'}</button><button id="btnDischarge">移到舊病患</button>${S.editMode?'<button id="btnDelPt" class="danger">刪除病患</button>':''}`}</div>
     ${S.editMode&&!ro?'<div class="banner">刪除模式：點各分頁的 ✕ 刪除單筆資料。誤刪可以按右上角「復原」。</div>':''}`;
-  h+=`<div class="tabs">${TABS.filter(([k])=>(k!=='tpn'||hasTPN(p)||hasFeed(p)||S.tab==='tpn')&&(k!=='vax'||p.template==='peds'||(p.vax||[]).length||S.tab==='vax')).map(([k,t])=>`<button class="tab ${S.tab===k?'on':''}" data-tab="${k}">${t}</button>`).join('')}</div>`;
+  h+=`<div class="tabs">${TABS.filter(([k])=>(k!=='tpn'||hasTPN(p)||hasFeed(p)||S.tab==='tpn'||(p.template==='peds'&&hasIO(p)&&wtSeries(p).length>0))&&(k!=='vax'||p.template==='peds'||(p.vax||[]).length||S.tab==='vax')).map(([k,t])=>`<button class="tab ${S.tab===k?'on':''}" data-tab="${k}">${t}</button>`).join('')}</div>`;
   h+=`<div id="tabBody">${renderIssueBar(p,S.tab,ro)}${renderTab(p,ro)}</div>`;
   m.innerHTML=h;
   if(!ro&&S._abxSig!==undefined&&ptAbxSig()!==S._abxSig)renderList();
@@ -5062,7 +5062,7 @@ function ioCat(name){
   if(/引流|drain|胸管|chest\s*tube|\bJP\b|hemovac|造口|ostomy|嘔吐|vomit|反抽/i.test(n))return 'drain';
   if(/輸血|PRBC|FFP|血小板|platelet|plasma|cryo/i.test(n))return 'blood';
   if(/藥物|含水/.test(n))return 'med';
-  if(/管灌|飲食|開水|牛奶|口服|奶|feeding|formula|milk|breast|^水$/i.test(n))return 'enteral';
+  if(/管灌|飲食|開水|牛奶|口服|奶|母乳|乳品|\bHM\b|feeding|formula|milk|breast|^水$/i.test(n))return 'enteral';
   if(/IVF|點滴|N\/?S\b|D5|D10|食鹽水|葡萄糖|lactat|ringer|TPN|靜脈營養|脂肪|lipid|輸液/i.test(n)||/^[A-Z][A-Z0-9 \-\/().%,]{2,}$/.test(n))return 'iv';
   return '';
 }
@@ -6271,7 +6271,7 @@ function tpnOf(p){
     if(c.vol.keep){const d=dexOf(r.keepType);if(d==null)dexKnown=false;else{dexG+=c.vol.keep*d/100;dexAny=true;}}
     (r.others||[]).forEach(o=>{if(/heparin/i.test(o.name))return;const d=dexOf(o.name);if(d==null)dexKnown=false;else{dexG+=o.rate*24*d/100;dexAny=true;}});
     if(wt&&dexAny&&dexKnown){c.gir=dexG*1000/(wt*1440);c.kcalDex=dexG*3.4/wt;if(c.gir>12)c.flags.push(['warn',`GIR ${c.gir.toFixed(1)} mg/kg/min 偏高`]);}
-    c.dexKnown=dexKnown&&dexAny;
+    c.dexKnown=dexKnown&&dexAny;c.dexG=dexKnown&&dexAny?dexG:null;
     c.kcal=(c.kcalAA||0)+(c.kcalLip||0)+(c.kcalDex||0);
     if(curWt&&wt&&Math.abs(curWt-wt)/wt>0.1)c.flags.push(['info',`醫囑 BW ${r.bw} g，目前體重 ${fmtN(curWt*1000)} g（差 >10%）`]);
   });
@@ -6331,11 +6331,119 @@ function tpnChart(rows,p){
   return `<div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${yb+18}" width="${W}" style="max-width:none;display:block">${svg}</svg></div>
     <div class="small mute" style="margin-top:4px">每日取當天最後生效處方；淡色＝當天無新處方、沿用前日；長條右上白點＝當天有多筆修改／更正（滑鼠移上去看明細）。</div>`;
 }
+/* =====================================================================
+   新生兒營養面板（第一階段）：常數表、計算體重、每日熱量／蛋白、GIR（醫囑 vs 實際）、體重與生長速度、BUN 時間線
+   需求量以營養師紀錄為準（第二階段）；目前可手動填。文獻常數為規格提供，待對照原文。
+   ===================================================================== */
+const NUT_BUILTIN={'HM':{kcal:0.67,prot:'lact',note:'母乳；熱量為營養師固定值，蛋白依泌乳週數查表'},'捐贈母乳':{kcal:0.67,prot:0.9,note:'多為足月成熟乳'},'14% RF':{kcal:0.67,prot:1.3,note:'能恩水解 HA1；數值由紀錄反推，待營養室成分表'},'16% PF':{note:'Pre-NAN S1；待成分表'},'HMF':{note:'母乳添加劑；待成分表'}};
+// Gidrewicz 2014 真蛋白平均值（g/dL）：[週起, 週迄, 早產, 足月]；第 5–9 週線性內插
+const HM_PROT=[[1,1,2.2,1.8],[2,2,1.5,1.3],[3,4,1.4,1.2],[10,12,1.0,0.9]];
+function hmProt(week,preterm){const c=preterm?2:3;if(week<=1)return HM_PROT[0][c];if(week===2)return HM_PROT[1][c];if(week<=4)return HM_PROT[2][c];if(week>=10)return HM_PROT[3][c];
+  const a=HM_PROT[2][c],b=HM_PROT[3][c];return +(a+(b-a)*(week-4)/6).toFixed(2);}
+function nutStore(p){return p.nut=p.nut||{req:{},wpick:{},feedSel:''};}
+function nutProd(k){const U=(S.data.settings.nutProd||{})[k]||{},B=NUT_BUILTIN[k]||{};const g=f=>U[f]!=null&&U[f]!==''?(isNaN(+U[f])?U[f]:+U[f]):B[f]!=null?B[f]:null;return {kcal:g('kcal'),prot:g('prot'),note:B.note||''};}
+function nutFeedKeys(txt){const t=String(txt||''),out=[];if(/\bHM\b|母乳/.test(t))out.push('HM');(t.match(/(\d+)\s*%\s*(RF|PF)\b/gi)||[]).forEach(x=>{const m=x.match(/(\d+)\s*%\s*(RF|PF)/i);out.push(`${m[1]}% ${m[2].toUpperCase()}`);});if(/HMF|母乳添加/i.test(t))out.push('HMF');return [...new Set(out)];}
+const nutDay=t=>{const d=new Date(t);return ymdOf(d);};
+function nutDol(p,day){if(!p.dob)return null;return Math.round((Date.parse(day)-Date.parse(p.dob))/864e5);}
+function nutWeights(p){const W=wtSeries(p),by={};W.forEach(w=>{const d=w.t.slice(0,10);(by[d]=by[d]||[]).push(w);});const N=nutStore(p),out=[];
+  Object.keys(by).sort().forEach(d=>{const L=by[d],vals=[...new Set(L.map(x=>Math.round(x.kg*1000)))];const pick=N.wpick[d];const g=pick&&vals.includes(+pick)?+pick:vals[vals.length-1];
+    out.push({day:d,g,vals,conflict:vals.length>1&&!(pick&&vals.includes(+pick)),picked:!!(pick&&vals.includes(+pick))});});
+  return out;}
+function nutCalc(p){
+  const N=nutStore(p),bbw=+p.birthWt||null,W=nutWeights(p),R=tpnOf(p),rows=R?R.rows:[],ioD=hasIO(p)?ioDays(p):[],flags=[];
+  const regain=bbw?W.find(w=>w.g>=bbw&&nutDol(p,w.day)>0):null;
+  const preterm=gaDays(p)!=null&&gaDays(p)<37*7;
+  // 體重檢核
+  W.forEach((w,i)=>{if(w.conflict)flags.push(['warn',`${w.day.slice(5).replace('-','/')} 同日兩個體重 ${w.vals.join(' g、')} g，請在下方體重表選定（目前暫用 ${w.g} g）`]);
+    const pv=W[i-1];if(pv&&(Date.parse(w.day)-Date.parse(pv.day))<=864e5&&Math.abs(w.g-pv.g)/pv.g>0.03)flags.push(['warn',`體重隔天變化 >3%：${pv.day.slice(5).replace('-','/')} ${pv.g} g → ${w.day.slice(5).replace('-','/')} ${w.g} g（${((w.g/pv.g-1)*100).toFixed(1)}%）`]);});
+  const ordBW=rows.length&&rows[rows.length-1].bw;if(bbw&&ordBW&&Math.abs(ordBW-bbw)>0)flags.push(['info',`醫囑計算體重 ${ordBW} g 與出生體重 ${bbw} g 不同`]);
+  // 每日
+  const days=new Set();rows.forEach(r=>days.add(nutDay(r.t)));ioD.forEach(x=>days.add(x.day));W.forEach(w=>days.add(w.day));
+  let list=[...days].sort();if(rows.length){const first=nutDay(rows[0].t);list=list.filter(d=>d>=first);}const today=ymd();list=list.filter(d=>d<=today).slice(-21);
+  const D=list.map(day=>{
+    const end=Date.parse(day+'T23:59:59');const r=[...rows].reverse().find(x=>+x.t<=end)||null;const c=r?r.calc:null;
+    const wDay=[...W].reverse().find(w=>w.day<=day);
+    const useBBW=bbw&&(!regain||day<regain.day);const cw=useBBW?bbw:(wDay?wDay.g:(r&&r.bw)||null);const kg=cw?cw/1000:null;
+    const io=ioD.find(x=>x.day===day);const cat={};if(io)io.L.forEach(s=>Object.entries(s.cat||{}).forEach(([k,v])=>{cat[k]=(cat[k]||0)+v;}));
+    // 腸道
+    const keys=r&&r.diet?nutFeedKeys(r.diet.text):[];const fk=keys.includes(N.feedSel)?N.feedSel:keys[0]||'';const P=fk?nutProd(fk):null;
+    const enPlan=r&&r.diet&&r.diet.ml?r.diet.ml:0,enAct=cat.enteral!=null?cat.enteral:null,en=enAct!=null?enAct:enPlan;
+    const dol=nutDol(p,day),wk=dol!=null?Math.floor(dol/7)+1:null;
+    let enProt=null,enProtTxt='';if(P&&en){const pr=P.prot==='lact'?(wk?hmProt(wk,preterm):null):P.prot;if(pr!=null){enProt=en*pr/100;enProtTxt=P.prot==='lact'?`${preterm?'早產':'足月'}母乳第 ${wk} 週 ${pr} g/dL`:`${pr} g/dL`;}}
+    const enKcal=P&&P.kcal!=null&&en?en*P.kcal:null;
+    // PN／點滴
+    const prod=(S.data.settings.pnProd)||{};let pnProt=null,pnProtTxt='';
+    if(c&&c.vol.pn){const aa=pnv(prod,r.pn.key,'aa');if(aa!=null){pnProt=c.vol.pn*aa/100;pnProtTxt=`${fmtN(+c.vol.pn.toFixed(1))} mL × ${aa}%`;}else if(r.pn.aa!=null&&r.bw){pnProt=r.pn.aa*r.bw/1000;pnProtTxt='用醫囑標示值（成分表未填 AA%）';}}
+    // GIR 與實際靜脈量比例（有 I/O 靜脈輸入時，PN／點滴／脂肪的量依比例換算成實際）
+    let girOrd=c&&c.gir!=null?c.gir:null,girAct=null,ivOrd=null,ivR=null;
+    if(c&&cat.iv!=null){ivOrd=(c.vol.pn||0)+(c.vol.keep||0)+Object.entries(c.vol).filter(([k])=>/^o:/.test(k)&&!/heparin/i.test(k)).reduce((a,[,v])=>a+v,0)+(c.vol.lipid||0);if(ivOrd>0)ivR=cat.iv/ivOrd;}
+    if(ivR!=null&&c.dexG!=null&&r.bw)girAct=c.dexG*ivR*1000/(r.bw/1000*1440);
+    const k_=ivR!=null?ivR:1;if(pnProt!=null&&ivR!=null&&c.vol.pn)pnProt*=ivR;
+    const dexKcal=c&&c.dexG!=null?c.dexG*3.4*k_:null,lipKcal=c&&c.vol.lipid?c.vol.lipid*2*k_:null,aaKcal=pnProt!=null&&c&&c.vol.pn?pnProt*4:null;
+    const kcal=[enKcal,dexKcal,lipKcal,aaKcal].some(x=>x!=null)?(enKcal||0)+(dexKcal||0)+(lipKcal||0)+(aaKcal||0):null,prot=enProt!=null||pnProt!=null?(enProt||0)+(pnProt||0):null;
+    return {day,dol,r,cw,kg,useBBW,fk,keys,enPlan,enAct,en,enKcal,enProt,enProtTxt,pnProt,pnProtTxt,dexKcal,lipKcal,aaKcal,kcal,prot,girOrd,girAct,ivAct:cat.iv,ivOrd,
+      kcalKg:kcal!=null&&kg?kcal/kg:null,protKg:prot!=null&&kg?prot/kg:null,enKg:en&&kg?en/kg:null,waterKg:c&&c.total&&kg?c.total/kg:null};});
+  D.forEach(x=>{if(x.girOrd!=null&&x.girAct!=null&&Math.abs(x.girAct-x.girOrd)/x.girOrd>0.2)flags.push(['warn',`${x.day.slice(5).replace('-','/')} 醫囑 GIR ${x.girOrd.toFixed(2)} 與實際 ${x.girAct.toFixed(2)} 差 >20%`]);
+    const r=x.r;if(r&&r.tdf&&r.keepRate!=null&&r.bw&&!r.pn&&!r.lipid&&!(r.others||[]).length){const tot=r.tdf.total||r.tdf.mlkg*r.bw/1000,exp=(tot-(r.diet&&!r.diet.noIO?r.diet.ml:0))/24;if(Math.abs(exp-r.keepRate)>0.15)flags.push(['warn',`${x.day.slice(5).replace('-','/')} IVF 速率 ${r.keepRate} mL/hr ≠（總水分 ${fmtN(+tot.toFixed(1))} − 奶量）÷ 24 ＝ ${exp.toFixed(1)} mL/hr`]);}});
+  const seen=new Set();const F=flags.filter(f=>{if(seen.has(f[1]))return false;seen.add(f[1]);return true;});
+  return {bbw,regain,W,D,flags:F,preterm};}
+function nutGV(W,i,days){const w2=W[i];if(!w2)return null;const target=Date.parse(w2.day)-days*864e5;let j=-1;for(let k=i-1;k>=0;k--){if(Date.parse(W[k].day)<=target){j=k;break;}}if(j<0)return null;const w1=W[j],dd=(Date.parse(w2.day)-Date.parse(w1.day))/864e5;
+  return {from:w1,dd,exp:1000*Math.log(w2.g/w1.g)/dd,lin:(w2.g-w1.g)/w1.g/dd*1000};}
+function nutBUN(p,D){if(!hasLabs(p))return [];const out=[];const bun=Object.values(p.labs.items).filter(it=>it.code==='72-307'&&it.sampleType==='B');const crAll=crSeries(p);
+  bun.forEach(it=>Object.entries(it.vals).forEach(([sk,v])=>{const n=labNum(v);if(n!==n)return;const T=tsOf(sk),day=ymdOf(new Date(T));const cr=abNear(p,'72-333',sk,24);
+    const crT=cr?tsOf(cr.sk):T,next=cr?crAll.find(x=>x.t>crT+6*36e5&&x.t<=crT+10*864e5):null,prev=cr?crAll.filter(x=>x.t<crT-6*36e5&&x.t>=crT-7*864e5).slice(-1)[0]:null;const dol=nutDol(p,day);const d=D.find(x=>x.day===day);
+    let st='';if(dol!=null&&dol<=14)st='受腎臟影響（出生 14 天內），暫不判讀';else if(cr&&next&&next.v<cr.v*0.9)st=`受腎臟影響（Cr ${cr.v}→之後 ${next.v}，仍在下降），暫不判讀`;else if(cr&&!next&&prev&&cr.v<prev.v*0.9)st=`受腎臟影響（Cr ${prev.v}→${cr.v} 仍在下降），暫不判讀`;else if(!cr)st='缺 Cr，無法判斷腎功能是否穩定';
+    else st=n<10?'&lt;10：蛋白可能不足（EMBA 調整式強化：提高一級）':n<=16?'10–16：維持':'&gt;16：先查熱量不足、脫水、異化、腎功能，再考慮蛋白過多';
+    out.push({sk,day,dol,bun:n,cr:cr?cr.v:null,prot:d&&d.protKg,kcal:d&&d.kcalKg,st});}));
+  return out.sort((a,b)=>b.sk.localeCompare(a.sk));}
+function nutCard(p,ro){
+  const C=nutCalc(p),N=nutStore(p);if(!C.D.length&&!C.W.length)return '';
+  const f1=n=>n==null?'—':(+n.toFixed(1)).toString(),f2=n=>n==null?'—':(+n.toFixed(2)).toString(),pct=(a,b)=>a!=null&&b>0?` <span class="small mute">（${Math.round(a/b*100)}%）</span>`:'';
+  const req=N.req||{},rk=+req.kcal||null,rp=+req.prot||null;
+  const keys=[...new Set(C.D.flatMap(x=>x.keys))];
+  const dRows=C.D.slice().reverse().map(x=>`<tr><td style="white-space:nowrap"><b>${x.day.slice(5).replace('-','/')}</b>${x.dol!=null?`<div class="small mute">DoL ${x.dol}</div>`:''}</td>
+    <td class="num">${x.cw||'—'}${x.cw?`<div class="small mute">${x.useBBW?'出生體重':'當日體重'}</div>`:''}</td>
+    <td class="num">${x.en?fmtN(+x.en.toFixed(1)):'—'}<div class="small mute">${x.enAct!=null?'I/O 實際':x.enPlan?'醫囑計畫':''}${x.fk?'・'+esc(x.fk):''}</div></td>
+    <td class="num">${f1(x.enKg)}</td><td class="num">${f1(x.waterKg)}</td>
+    <td class="num"><b>${f1(x.kcalKg)}</b>${pct(x.kcalKg,rk)}<div class="small mute">${[x.enKcal!=null&&`EN ${f1(x.enKcal)}`,x.dexKcal!=null&&`糖 ${f1(x.dexKcal)}`,x.aaKcal!=null&&`AA ${f1(x.aaKcal)}`,x.lipKcal!=null&&`脂 ${f1(x.lipKcal)}`].filter(Boolean).join('・')} kcal</div></td>
+    <td class="num"><b>${f2(x.protKg)}</b>${pct(x.protKg,rp)}<div class="small mute">${[x.enProt!=null&&`EN ${f2(x.enProt)} g（${esc(x.enProtTxt)}）`,x.pnProt!=null&&`PN ${f2(x.pnProt)} g（${esc(x.pnProtTxt)}）`].filter(Boolean).join('<br>')}</div></td>
+    <td class="num">${f2(x.girOrd)}${x.girAct!=null?`<div class="small">實際 <b>${f2(x.girAct)}</b></div><div class="small mute">IV ${fmtN(Math.round(x.ivAct))}/${fmtN(Math.round(x.ivOrd))} mL</div>`:''}</td></tr>`).join('');
+  const W=C.W,wRows=W.map((w,i)=>({w,i})).reverse().slice(0,21).map(({w,i})=>{const g7=nutGV(W,i,7),pv=W[i-1],dol=nutDol(p,w.day);
+    return `<tr><td style="white-space:nowrap">${w.day.slice(5).replace('-','/')}${dol!=null?`<div class="small mute">DoL ${dol}</div>`:''}</td>
+      <td class="num">${w.conflict||w.picked?w.vals.map(v=>`<button class="small ${v===w.g&&w.picked?'pri':'ghost'}" style="margin:1px" data-nwpick="${w.day}" data-v="${v}" ${ro?'disabled':''}>${v}</button>`).join(' ')+(w.conflict?'<div class="small" style="color:var(--warn)">同日兩值，請選</div>':''):`<b>${w.g}</b>`}</td>
+      <td class="num">${pv?`${w.g-pv.g>=0?'+':''}${w.g-pv.g}<div class="small mute">${((w.g/pv.g-1)*100).toFixed(1)}%</div>`:'—'}</td>
+      <td class="num">${C.bbw?`${((w.g-C.bbw)/C.bbw*100).toFixed(1)}%`:'—'}</td>
+      <td class="num">${g7?`<b>${f1(g7.exp)}</b><div class="small mute">線性 ${f1(g7.lin)}</div>`:'—'}</td><td class="small mute">${g7?`${g7.from.day.slice(5).replace('-','/')} ${g7.from.g} g 起，${g7.dd} 天`:''}</td></tr>`;}).join('');
+  const B=nutBUN(p,C.D);
+  const consts=Object.keys(Object.assign({},NUT_BUILTIN,S.data.settings.nutProd||{})).map(k=>{const P=nutProd(k),U=(S.data.settings.nutProd||{})[k]||{},B0=NUT_BUILTIN[k]||{};
+    return `<tr><td><b>${esc(k)}</b><div class="small mute">${esc(P.note)}</div></td><td><input class="sm" style="width:70px" data-nutp="${esc(k)}|kcal" value="${esc(U.kcal??'')}" placeholder="${B0.kcal!=null?'內建 '+B0.kcal:'待填'}" ${ro?'disabled':''}></td>
+      <td>${B0.prot==='lact'&&(U.prot==null||U.prot==='')?'<span class="small">依泌乳週數查表</span> ':''}<input class="sm" style="width:70px" data-nutp="${esc(k)}|prot" value="${esc(U.prot??'')}" placeholder="${B0.prot!=null&&B0.prot!=='lact'?'內建 '+B0.prot:B0.prot==='lact'?'可覆蓋':'待填'}" ${ro?'disabled':''}></td></tr>`;}).join('');
+  const hmTbl=`<table class="small"><tr class="mute"><th>泌乳週</th><th>早產</th><th>足月</th></tr>${[1,2,3,5,7,9,10].map(wk=>`<tr><td>第 ${wk}${wk===3?'–4':wk===10?'–12':''} 週${wk>=5&&wk<=9?'（內插）':''}</td><td>${hmProt(wk,true)}</td><td>${hmProt(wk,false)}</td></tr>`).join('')}</table>`;
+  const last=C.D[C.D.length-1];
+  const sum=last?`${last.day.slice(5).replace('-','/')}：熱量 <b>${f1(last.kcalKg)}</b> kcal/kg${pct(last.kcalKg,rk)}・蛋白 <b>${f2(last.protKg)}</b> g/kg${pct(last.protKg,rp)}${last.girOrd!=null?`・GIR ${f2(last.girOrd)}`:''}`:'';
+  return `<div class="card"><h3>新生兒營養 <span class="small mute">第一階段・醫囑＋I/O＋護理紀錄體重・只列計算</span></h3>
+    ${sum?`<div style="margin-bottom:6px">${sum}</div>`:''}
+    <div class="row small" style="gap:10px;flex-wrap:wrap;margin-bottom:6px"><span>出生體重 <b>${C.bbw||'—'}</b> g${C.regain?`，DoL ${nutDol(p,C.regain.day)}（${C.regain.day.slice(5).replace('-','/')}）回到出生體重`:C.bbw?'，尚未回到出生體重':''}</span>
+      <span>需求量（營養師紀錄；第二階段會自動帶入）：熱量 <input class="sm" style="width:64px;display:inline-block" data-nutreq="kcal" value="${esc(req.kcal||'')}" ${ro?'disabled':''}> kcal/kg・蛋白 <input class="sm" style="width:56px;display:inline-block" data-nutreq="prot" value="${esc(req.prot||'')}" ${ro?'disabled':''}> g/kg</span>
+      ${keys.length>1?`<span>奶別 <select class="sm" style="width:auto;display:inline-block" data-nutfeed ${ro?'disabled':''}>${keys.map(k=>`<option ${k===(keys.includes(N.feedSel)?N.feedSel:keys[0])?'selected':''}>${esc(k)}</option>`).join('')}</select> <span class="mute">（醫囑寫「${esc(keys.join('/'))}」，選實際餵的）</span></span>`:''}</div>
+    ${C.flags.length?`<div style="margin-bottom:6px">${C.flags.map(f=>`<div class="small ${f[0]==='warn'?'':'mute'}" style="${f[0]==='warn'?'color:var(--warn)':''}">⚠ ${f[1]}</div>`).join('')}</div>`:''}
+    ${C.D.length?`<div class="tblwrap"><table class="tbl"><thead><tr><th>日期</th><th>計算體重 g</th><th>腸道 mL/天</th><th>EN mL/kg</th><th>總水分 mL/kg</th><th>熱量 kcal/kg</th><th>蛋白 g/kg</th><th>GIR mg/kg/min</th></tr></thead><tbody>${dRows}</tbody></table></div>`:''}
+    ${labFold('nutw',W.length?`<div class="tblwrap"><table class="tbl"><thead><tr><th>日期</th><th>體重 g</th><th>與前次</th><th>對出生體重</th><th>GV 7 天<br>g/kg/day</th><th>起點</th></tr></thead><tbody>${wRows}</tbody></table></div><div class="small mute">GV 指數法＝1000 × ln(W₂/W₁) ÷ 天數（主要）；線性法＝(W₂−W₁) ÷ W₁ ÷ 天數 × 1000（營養師算法，以起點體重為分母）。起點取 7 天前（含）最近一筆。</div>`:'<div class="small mute">護理紀錄尚無體重。</div>','體重與生長速度',W.length?`最新 ${W[W.length-1].g} g（${W[W.length-1].day.slice(5).replace('-','/')}）${(()=>{const g=nutGV(W,W.length-1,7);return g?`・GV7 ${f1(g.exp)} g/kg/day`:'';})()}`:'無體重')}
+    ${labFold('nutbun',B.length?`<div class="tblwrap"><table class="tbl"><thead><tr><th>日期</th><th>BUN</th><th>Cr</th><th>蛋白 g/kg</th><th>熱量 kcal/kg</th><th>判讀狀態</th></tr></thead><tbody>${B.map(b=>`<tr><td>${b.day.slice(5).replace('-','/')}${b.dol!=null?`<div class="small mute">DoL ${b.dol}</div>`:''}</td><td class="num"><b>${b.bun}</b></td><td class="num">${b.cr??'—'}</td><td class="num">${f2(b.prot)}</td><td class="num">${f1(b.kcal)}</td><td class="small">${b.st}</td></tr>`).join('')}</tbody></table></div><div class="small mute">BUN 只在腎功能穩定時當蛋白指標：出生 14 天內，或 Cr 仍在下降時暫不判讀：有之後 10 天內的 Cr 就看下一筆是否再降 &gt;10%（回顧判讀），最新一筆則看與 7 天內前一筆比較。分段依規格（Arslanoglu 2019 EMBA 調整式強化，&gt;16 一段為規格斷行處推測，待確認）。干擾因素：腎臟不成熟、腎功能下降、脫水限水、敗血症／類固醇／手術、腸胃道出血、腎毒性藥物。</div>`:'<div class="small mute">無 BUN 檢驗。</div>','BUN 營養判讀',B.length?`最新 BUN ${B[0].bun}（${B[0].day.slice(5).replace('-','/')}）・${B[0].st.replace(/&lt;/g,'<').replace(/&gt;/g,'>').split('：')[0]}`:'無 BUN')}
+    ${labFold('nutc',`<div class="tblwrap"><table class="tbl"><thead><tr><th>品項</th><th>kcal/mL</th><th>蛋白 g/dL</th></tr></thead><tbody>${consts}</tbody></table></div><div style="margin-top:6px"><b class="small">母乳蛋白預設（Gidrewicz 2014 真蛋白平均）</b>${hmTbl}<div class="small mute">泌乳週數由寶寶出生日算（親餵母乳＝寶寶 DoL）；早產依 GA &lt;37 週。數值為規格提供，寫入警示前請對照原文；正式值以營養室成分表為準。</div></div>`,'配方與母乳常數表','所有病人共用・可編輯')}
+    <div class="small mute" style="margin-top:6px">計算體重：回到出生體重前用出生體重，之後用當天（最近一次）體重。腸道量優先用 I/O 的腸道輸入（含水），沒有 I/O 才用奶量醫囑（計畫量）。PN 蛋白用實際 mL × 成分表 AA%（未填才用醫囑標示值）。熱量：EN＝mL × kcal/mL；葡萄糖 3.4 kcal/g；AA 4 kcal/g；20% 脂肪 2 kcal/mL。醫囑 GIR 依醫囑體重與現行速率；有 I/O 靜脈輸入時，實際 GIR 與靜脈來源的熱量、蛋白都乘上（I/O 靜脈輸入 ÷ 醫囑靜脈量），因 I/O 未分含糖與否為近似值。每日以當天 23:59 前最後一張醫囑計算，最多列 21 天。</div></div>`;}
+function bindNut(p){
+  document.querySelectorAll('[data-nutreq]').forEach(el=>el.onchange=()=>{const N=nutStore(p);N.req[el.dataset.nutreq]=el.value.trim();markDirty();renderMain();});
+  document.querySelectorAll('[data-nutfeed]').forEach(el=>el.onchange=()=>{nutStore(p).feedSel=el.value;markDirty();renderMain();});
+  document.querySelectorAll('[data-nwpick]').forEach(el=>el.onclick=()=>{nutStore(p).wpick[el.dataset.nwpick]=el.dataset.v;markDirty();renderMain();});
+  document.querySelectorAll('[data-nutp]').forEach(el=>el.onchange=()=>{const [k,f]=el.dataset.nutp.split('|');const P=S.data.settings.nutProd=S.data.settings.nutProd||{};P[k]=P[k]||{};P[k][f]=el.value.trim();markDirty();renderMain();});
+  document.querySelectorAll('details.dfold').forEach(d=>d.addEventListener('toggle',()=>{S.labUI.fold=S.labUI.fold||{};S.labUI.fold[d.dataset.fold]=d.open;}));
+}
 function renderTPN(p,ro){
-  const R=tpnOf(p);if(!R||!R.rows.length)return feedCard(p)||'<div class="todo">醫囑單中沒有找到「IVF 醫囑」區塊。到「用藥」分頁貼上醫囑列印紀錄後，TPN 處方會自動整理到這裡。</div>';
+  const R=tpnOf(p),NC=p.template==='peds'?nutCard(p,ro):'';if(!R||!R.rows.length)return NC+(feedCard(p)||(NC?'':'<div class="todo">醫囑單中沒有找到「IVF 醫囑」區塊。到「用藥」分頁貼上醫囑列印紀錄後，TPN 處方會自動整理到這裡。</div>'));
   const rows=R.rows,last=rows[rows.length-1],c=last.calc,kv=(k,v)=>`<div class="kv"><span class="k">${k}</span><span style="text-align:right">${v}</span></div>`;
   const prod=(S.data.settings.pnProd=S.data.settings.pnProd||{});
-  let h=`<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">目前處方 <span class="small mute">${esc(tFmt(last.t))}・${esc(last.kind)}</span></h3><button class="small" id="btnTpnSoap">複製 SOAP 營養段落</button></div>
+  let h=NC+`<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">目前處方 <span class="small mute">${esc(tFmt(last.t))}・${esc(last.kind)}</span></h3><button class="small" id="btnTpnSoap">複製 SOAP 營養段落</button></div>
     <div class="grid tpnkv" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:4px 18px;margin-top:6px">
     ${kv('計算體重',last.bw?`${last.bw} g${parseFloat(p.wt)?` <span class="small mute">（目前 ${fmtN(parseFloat(p.wt)*1000)} g）</span>`:''}`:'—')}
     ${kv('TDF',last.tdf?`<b>${last.tdf.mlkg}</b> mL/kg/day = ${c.tdf?fmtN(+c.tdf.toFixed(1)):'—'} mL${last.tdf.mod?` <span class="small mute">${esc(last.tdf.mod)}</span>`:''}`:'—')}
@@ -6386,6 +6494,7 @@ function renderTPN(p,ro){
 }
 function tpnText(p){const R=tpnOf(p);if(!R)return '';return R.rows.map(r=>`${tFmt(r.t)} [${r.kind}] ${tpnLine(r)}${r.calc.total?`; total ${fmtN(+r.calc.total.toFixed(1))}/${r.calc.tdf?fmtN(+r.calc.tdf.toFixed(1)):'-'} mL`:''}`).join('\n');}
 function bindTPN(p,ro){
+  bindNut(p);
   if($('btnTpnSoap'))$('btnTpnSoap').onclick=()=>copyMsg(tpnSoapTxt(p).replace(/^# /,''),'已複製營養段落');
   if($('btnTpnCopy'))$('btnTpnCopy').onclick=()=>copyMsg(tpnText(p),'已複製時間軸');
   if(ro)return;
