@@ -444,7 +444,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-11-30i';
+const APP_VER='2026-11-30j';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -836,7 +836,7 @@ function renderList(){
   const groups=[];list.forEach(p=>{const k=grp?(docCode(p)||'未填主治'):(bedSplit(p.bed).w||'其他');let g=groups.find(x=>x.k===k);if(!g)groups.push(g={k,L:[]});g.L.push(p);});
   $('ptList').innerHTML=groups.map(g=>`<div class="bedhd">${esc(g.k)}</div><div class="bedgrid">${g.L.map(p=>{const bs=bedSplit(p.bed),dc=docCode(p),ab=ptAbx(p),iss=(p.issues||[]).filter(x=>x.status==='待討論').length;
     return `<div class="bedcell ${p.id===S.selId&&!S.archive?'on':''}" data-id="${p.id}" title="${esc((p.bed||'')+' '+(p.code||'')+(ab.length?'｜'+ab.map(x=>x.name+(x.dot?' D'+x.dot:'')).join('、'):''))}">
-      <div class="bn">${grp&&bs.w?`<span style="font-size:11px;font-weight:600">${esc(bs.w)} </span>`:''}${esc(bs.n)}${ab.length&&dc&&!grp?`<span class="mute" style="float:right;font-size:11px;font-weight:600">${esc(dc)}</span>`:''}</div>
+      <div class="bn">${grp&&bs.w&&!bedShort(p.bed)?`<span style="font-size:11px;font-weight:600">${esc(bs.w)} </span>`:''}${esc(bedShort(p.bed)||bs.n)}${ab.length&&dc&&!grp?`<span class="mute" style="float:right;font-size:11px;font-weight:600">${esc(dc)}</span>`:''}</div>
       ${p.code?`<div class="bc">${esc(p.code)}</div>`:''}
       <div class="bx">${ab.slice(0,ab.length>3?2:3).map(x=>`<span class="tag t-abx" style="font-size:10.5px;padding:0 4px">${esc(abxAbbr(x.name))}${x.dot?' D'+x.dot:''}</span>`).join('')}${ab.length>3?`<span class="tag t-abx" style="font-size:10.5px;padding:0 4px">+${ab.length-2}</span>`:''}${!ab.length&&dc&&!grp?`<span class="mute">${esc(dc)}</span>`:''}${iss?`<span title="待討論 ${iss} 項">📌${iss}</span>`:''}</div></div>`;}).join('')}</div>`).join('')||`<div class="small mute" style="padding:12px">${q||S.docF?'找不到符合的病患':'尚無在院病患'}</div>`;
   requestAnimationFrame(()=>{const c=document.querySelector('.bedcell.on');if(c&&window.matchMedia&&window.matchMedia('(max-width:720px)').matches){const g=c.parentElement;g.scrollLeft=Math.max(0,c.offsetLeft-g.offsetLeft-(g.clientWidth-c.offsetWidth)/2);}});
@@ -857,8 +857,10 @@ const TABS=[['overview','總覽'],['basic','基本資料'],['lines','管路'],['
 
 function curPatient(){return S.archive?S.archive.patient:S.data.patients.find(p=>p.id===S.selId)||null;}
 
+// 床號縮寫：C05A0511 → 5A11（病房數字去前導 0＋字母＋床號末兩碼）；其他格式照原樣
+function bedShort(b){const t=String(b||'').trim(),m=t.match(/^[A-Za-z]*0*(\d+)([A-Za-z])(\d{2})(\d{2})$/);return m?m[1]+m[2].toUpperCase()+m[4]:null;}
 function ptNavHTML(p){const o=S._ptOrder||sortedPatients().map(x=>x.id),i=o.indexOf(p.id);if(i<0||o.length<2)return '';const g=k=>S.data.patients.find(x=>x.id===o[k]);const a=i>0?g(i-1):null,b=i<o.length-1?g(i+1):null;
-  return `<div class="pnav"><button id="btnPrevPt" ${a?'':'disabled'} title="${a?esc(a.bed||''):''}">‹ ${a?esc(a.bed||'上一床'):'上一床'}</button><button id="btnNextPt" ${b?'':'disabled'} title="${b?esc(b.bed||''):''}">${b?esc(b.bed||'下一床'):'下一床'} ›</button></div>`;}
+  return `<div class="pnav"><button id="btnPrevPt" ${a?'':'disabled'} title="${a?esc(a.bed||''):''}">‹ ${a?esc(bedShort(a.bed)||a.bed||'上一床'):'上一床'}</button><button id="btnNextPt" ${b?'':'disabled'} title="${b?esc(b.bed||''):''}">${b?esc(bedShort(b.bed)||b.bed||'下一床'):'下一床'} ›</button></div>`;}
 function goPt(step){const p=curPatient();const o=S._ptOrder||[];const i=o.indexOf(p&&p.id);const id=o[i+step];if(!id)return;S.selId=id;S.archive=null;renderList();renderMain();
   const c=document.querySelector(`.bedcell[data-id="${id}"]`);if(c&&c.scrollIntoView)c.scrollIntoView({block:'nearest'});window.scrollTo&&window.scrollTo({top:0});}
 function renderMain(){
