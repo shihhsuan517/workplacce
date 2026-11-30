@@ -444,7 +444,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-11-30h';
+const APP_VER='2026-11-30i';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -837,7 +837,7 @@ function renderList(){
   $('ptList').innerHTML=groups.map(g=>`<div class="bedhd">${esc(g.k)}</div><div class="bedgrid">${g.L.map(p=>{const bs=bedSplit(p.bed),dc=docCode(p),ab=ptAbx(p),iss=(p.issues||[]).filter(x=>x.status==='待討論').length;
     return `<div class="bedcell ${p.id===S.selId&&!S.archive?'on':''}" data-id="${p.id}" title="${esc((p.bed||'')+' '+(p.code||'')+(ab.length?'｜'+ab.map(x=>x.name+(x.dot?' D'+x.dot:'')).join('、'):''))}">
       <div class="bn">${grp&&bs.w?`<span style="font-size:11px;font-weight:600">${esc(bs.w)} </span>`:''}${esc(bs.n)}${ab.length&&dc&&!grp?`<span class="mute" style="float:right;font-size:11px;font-weight:600">${esc(dc)}</span>`:''}</div>
-      <div class="bc">${esc(p.code||'')}${p.code?'':'<span class="mute">（未填代號）</span>'}</div>
+      ${p.code?`<div class="bc">${esc(p.code)}</div>`:''}
       <div class="bx">${ab.slice(0,ab.length>3?2:3).map(x=>`<span class="tag t-abx" style="font-size:10.5px;padding:0 4px">${esc(abxAbbr(x.name))}${x.dot?' D'+x.dot:''}</span>`).join('')}${ab.length>3?`<span class="tag t-abx" style="font-size:10.5px;padding:0 4px">+${ab.length-2}</span>`:''}${!ab.length&&dc&&!grp?`<span class="mute">${esc(dc)}</span>`:''}${iss?`<span title="待討論 ${iss} 項">📌${iss}</span>`:''}</div></div>`;}).join('')}</div>`).join('')||`<div class="small mute" style="padding:12px">${q||S.docF?'找不到符合的病患':'尚無在院病患'}</div>`;
   requestAnimationFrame(()=>{const c=document.querySelector('.bedcell.on');if(c&&window.matchMedia&&window.matchMedia('(max-width:720px)').matches){const g=c.parentElement;g.scrollLeft=Math.max(0,c.offsetLeft-g.offsetLeft-(g.clientWidth-c.offsetWidth)/2);}});
   $('ptCount').textContent=`在院 ${S.data.patients.length} 位`;
