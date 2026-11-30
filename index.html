@@ -427,7 +427,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-11-30a';
+const APP_VER='2026-11-30b';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -3316,7 +3316,8 @@ const LAB_CARDIO_DUP=["72-356","72-343"];
 const LAB_FLUID=[[/^(PL|PE|PF|PLF)$/i,"體液：肋膜液"],[/^(AF|ASC|ASCITES|PERI)$/i,"體液：腹水"],[/^CSF$/i,"體液：腦脊髓液"],[/^(BF|JF|SF|DF|PCF)$/i,"體液：其他"]];
 const LAB_ORDER=["血氣與酸鹼","腎臟與電解質","心臟","血液與凝血","感染","肝膽胰","代謝與內分泌","體液：肋膜液","體液：腹水","體液：腦脊髓液","體液：其他","尿液與糞便","TDM 藥物濃度","其他"];
 const labIsPCR=code=>/Z97$|^72[AB]906$/.test(code||'');
-function labPanel(code,st){
+function labPanel(code,st,name){
+  if(/cystatin/i.test(name||'')&&(!st||st==='B'))return "腎臟與電解質";
   for(const [re,name] of LAB_FLUID)if(re.test(st||''))return name;
   if(labIsPCR(code))return "感染";
   for(const [codes,panel] of LAB_RULES)if(codes.includes(code))return panel;
@@ -3464,7 +3465,7 @@ function previewLab(txt){
   lastParse={kind:'lab',parsed:P};
   let def=pasteTarget||(S.selId&&!S.archive?S.selId:'new');
   const opts=[['new','＋ 新增為新病患']].concat(sortedPatients().map(x=>[x.id,`加入：${x.bed||'（未填床號）'} ${x.code||''}`]));
-  const panels={};P.rows.forEach(r=>{const k=labPanel(r.code,r.sampleType);panels[k]=(panels[k]||0)+1;});
+  const panels={};P.rows.forEach(r=>{const k=labPanel(r.code,r.sampleType,r.name);panels[k]=(panels[k]||0)+1;});
   const nv=P.rows.reduce((a,r)=>a+r.cells.filter(Boolean).length,0);
   const ab=P.rows.filter(r=>r.cells[0]&&r.cells[0].flag);
   let h=`<div class="card" style="margin-top:12px"><div class="row"><b>加入到</b>
@@ -3505,6 +3506,25 @@ function labCell(v){
 function cgParts(p){const age=ageYears(p),wt=parseFloat(p.wt),b=bodyW(p);if(p.template==='peds'||age==null||age<18||!(wt>0)||!p.sex)return null;
   const W=[['TBW',wt]];if(b.ibw)W.push(['IBW',b.ibw]);if(b.adj!=null&&b.pct>120)W.push(['AdjBW',b.adj]);return {age,f:p.sex==='F'?0.85:1,W,dose:b.dose};}
 const cgCalc=(c,w,scr)=>(140-c.age)*w*c.f/(72*scr);
+// ===== CKD-EPI 2021 creatinine–cystatin C（Inker LA, et al. N Engl J Med 2021;385:1737–1749）=====
+const CYS_CITE='CKD-EPI 2021 creatinine–cystatin C（Inker, N Engl J Med 2021）';
+function cysItems(p){return hasLabs(p)?Object.values(p.labs.items).filter(it=>/cystatin/i.test(it.name)&&(!it.sampleType||it.sampleType==='B')):[];}
+function ckdCrCys(scr,scys,age,female){const A=female?0.7:0.9,B=scr<=A?(female?-0.219:-0.144):-0.544,D=scys<=0.8?-0.323:-0.778;
+  return {v:135*Math.pow(scr/A,B)*Math.pow(scys/0.8,D)*Math.pow(0.9961,age)*(female?0.963:1),A,B,C:0.8,D};}
+function cysPairs(p){const age=ageYears(p);if(!(age>=18)||!/^[MF]$/.test(p.sex||''))return [];const out=[];
+  cysItems(p).forEach(it=>Object.entries(it.vals).forEach(([sk,v])=>{const cy=labNum(v);if(!(cy>0))return;const cr=abNear(p,'72-333',sk,24);if(!cr||!(cr.v>0))return;
+    out.push(Object.assign({sk,scys:cy,scr:cr.v,crSk:cr.sk,age:Math.floor(age),female:p.sex==='F'},ckdCrCys(cr.v,cy,Math.floor(age),p.sex==='F')));}));
+  return out.sort((a,b)=>b.sk.localeCompare(a.sk));}
+function cysLabRows(p){const P=cysPairs(p);if(!P.length)return [];const vals={};P.forEach(x=>{vals[x.sk]={value:x.v.toFixed(1)};});
+  return [{code:'CALC-CKDCYS',sampleType:'計算',name:'eGFR（CKD-EPI 2021 Cr–Cys）',unit:'mL/min/1.73㎡',ref:'Cr 取 ±24 h 最接近',vals,calc:true}];}
+function cysCard(p){const it=cysItems(p);if(!it.length)return '';const P=cysPairs(p),age=ageYears(p);
+  if(!P.length)return `<div class="card"><h3>eGFR <span class="small mute">${CYS_CITE}</span></h3><div class="small mute">${!(age>=18)?'限 18 歲以上。':!/^[MF]$/.test(p.sex||'')?'基本資料缺性別。':'Cystatin C 前後 24 小時內沒有 Creatinine，無法配對。'}</div></div>`;
+  const x=P[0],f=n=>+n.toFixed(3);
+  return `<div class="card"><h3>eGFR（Cr–Cys） <span class="small mute">${CYS_CITE}・最新 Cystatin C ${x.scys} mg/L（${skMD(x.sk)}）</span></h3>
+    <div class="small" style="margin:2px 0 6px;font-family:ui-monospace,Menlo,monospace">eGFR ＝ 135 × (Scr/A)^B × (Scys/C)^D × 0.9961^年齡${x.female?' × 0.963':''}</div>
+    <div class="kv"><span class="k">${x.female?'女性':'男性'}・Scr ${x.scr}（${skMD(x.crSk)}）${x.scr<=x.A?'≤':'>'}${x.A}・Scys ${x.scys} ${x.scys<=0.8?'≤':'>'}0.8</span><span style="text-align:right;font-family:ui-monospace,Menlo,monospace">135 × (${x.scr}/${x.A})^${x.B} × (${x.scys}/0.8)^${x.D} × 0.9961^${x.age}${x.female?' × 0.963':''} = <b>${x.v.toFixed(1)}</b> mL/min/1.73㎡</span></div>
+    ${P.length>1?`<div class="small mute" style="margin-top:4px">歷次：${P.slice(1,6).map(y=>`${skMD(y.sk)} ${y.v.toFixed(1)}`).join('、')}</div>`:''}
+    <div class="small mute" style="margin-top:6px">A＝${x.female?'0.7':'0.9'}；B：Scr ≤A 時 ${x.female?'−0.219':'−0.144'}、&gt;A 時 −0.544；C＝0.8；D：Scys ≤0.8 時 −0.323、&gt;0.8 時 −0.778。Scr 取 Cystatin C 前後 24 小時內最接近的一筆；年齡用目前年齡；限 18 歲以上。結果為體表面積校正值（mL/min/1.73㎡），劑量規則的腎功能比對仍用 Cockcroft–Gault。</div></div>`;}
 function cgLabRows(p){const c=cgParts(p);if(!c||!hasLabs(p))return [];const cr=Object.values(p.labs.items).find(it=>it.code==='72-333'&&(!it.sampleType||it.sampleType==='B'));if(!cr)return [];
   const ws=c.W.filter(([k])=>k==='TBW'||(k==='AdjBW'));return ws.map(([k,w])=>{const vals={};Object.entries(cr.vals).forEach(([sk,v])=>{const n=labNum(v);if(n>0)vals[sk]={value:cgCalc(c,w,n).toFixed(1)};});
     return {code:'CALC-CG-'+k,sampleType:'計算',name:`CrCl（C-G，${k}）`,unit:'mL/min',ref:`${k} ${w.toFixed(1)} kg`,vals,calc:true};});}
@@ -3614,10 +3634,10 @@ function cgCard(p){const c=cgParts(p);if(!c)return '';const cr=latestLab(p,'72-3
 const LAB_CARD_AREAS=['血氣與酸鹼','腎臟與電解質','體液：肋膜液'];
 function labPanelsData(p){
   const L=p.labs,cols=labColsShown(p),groups={};
-  Object.values(L.items).forEach(it=>{const k=labPanel(it.code,it.sampleType);(groups[k]=groups[k]||[]).push(it);});
+  Object.values(L.items).forEach(it=>{const k=labPanel(it.code,it.sampleType,it.name);(groups[k]=groups[k]||[]).push(it);});
   const out=[];
   // Cockcroft–Gault 計算列（成人）：緊接在 Creatinine 之後，每個時間點各算一次
-  const cgRows=cgLabRows(p);
+  const cgRows=cgLabRows(p).concat(cysLabRows(p));
   LAB_ORDER.forEach(name=>{
     let items=(groups[name]||[]).slice().sort((a,b)=>labRank(a,name)-labRank(b,name)||a.code.localeCompare(b.code)||a.name.localeCompare(b.name));
     if(name==='心臟'){const dup=Object.values(L.items).filter(it=>LAB_CARDIO_DUP.includes(it.code)&&it.sampleType==='B').sort((a,b)=>LAB_CARDIO_DUP.indexOf(a.code)-LAB_CARDIO_DUP.indexOf(b.code)).map(it=>Object.assign(Object.create(it),{dup:'同腎臟與電解質，心律不整相關'}));if(items.length||dup.length)items=items.concat(dup);}
@@ -3780,7 +3800,7 @@ function renderLab(p,ro){
   if(!pd.length)return h+'<div class="todo">這個範圍內沒有檢驗數值。</div>';
   pd.forEach((x,i)=>{
     const open=U.open[x.name]!==false;
-    const cards=x.name==='腎臟與電解質'?akiCard(p,ro)+cgCard(p):x.name==='體液：肋膜液'?plCard(p):'';
+    const cards=x.name==='腎臟與電解質'?akiCard(p,ro)+cgCard(p)+cysCard(p):x.name==='體液：肋膜液'?plCard(p):'';
     const trend=x.name==='血氣與酸鹼'?abTrendHTML(p):'';
     let y=x,neg=[];
     if(x.name==='感染'){neg=x.items.filter(it=>labIsPCR(it.code)&&x.keep.every(c=>!it.vals[c]||/^(not detected|negative)/i.test(String(it.vals[c].value).trim())));if(neg.length&&!U.pcrAll)y=Object.assign({},x,{items:x.items.filter(it=>!neg.includes(it))});}
