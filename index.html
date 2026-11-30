@@ -58,6 +58,15 @@ aside{width:250px;flex:none;background:var(--card);border-right:1px solid var(--
 aside .top{padding:12px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--line)}
 aside .list{overflow-y:auto;flex:1;padding:6px}
 .pitem{padding:9px 11px;border-radius:9px;cursor:pointer;margin-bottom:3px;border:1px solid transparent}
+.bedgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:2px 2px 8px}
+.bedhd{font-size:12px;font-weight:700;color:var(--mute);padding:6px 4px 4px;letter-spacing:.5px}
+.bedcell{height:78px;box-sizing:border-box;border:1.5px solid var(--line,#d9dee5);border-radius:10px;padding:6px 8px;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;background:var(--card,#fff);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.bedcell .bn{font-size:22px;font-weight:800;line-height:1.1;color:var(--navy)}
+.bedcell .bc{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bedcell .bx{font-size:11px;display:flex;gap:4px;align-items:center;white-space:nowrap;overflow:hidden}
+.bedcell:hover{background:var(--chip)}
+.bedcell.on{background:var(--navy);border-color:var(--navy);color:#fff}.bedcell.on .bn{color:#fff}
+.pnav{display:flex;gap:6px;align-items:center}.pnav button{min-width:96px}
 .pitem:hover{background:var(--chip)}
 .pitem.on{background:var(--navy);color:#fff}
 .pitem .b{font-weight:700}
@@ -427,7 +436,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-11-30e';
+const APP_VER='2026-11-30f';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -811,16 +820,18 @@ function renderList(){
   let list=sortedPatients().filter(p=>!q||[p.bed,p.code,p.name,p.chartNo,p.dx,p.attending,docCode(p)].join(' ').toLowerCase().includes(q));
   if(S.docF)list=list.filter(p=>(docCode(p)||'未填')===S.docF);
   const grp=S.data.settings.groupDoc&&!S.docF;if(grp){const k=p=>docCode(p)||'\uffff';list.sort((a,b)=>k(a).localeCompare(k(b),'zh-Hant'));}
-  let lastDoc=null;
-  $('ptList').innerHTML=list.map(p=>{const dc=docCode(p),hd=grp&&dc!==lastDoc?`<div class="small mute" style="padding:6px 4px 2px;font-weight:700">${esc(dc||'未填主治')}</div>`:'';lastDoc=dc;return hd+`
-    <div class="pitem ${p.id===S.selId&&!S.archive?'on':''}" data-id="${p.id}">
-      <div class="b">${dc?`<span class="tag t-reg" style="float:right;font-size:11.5px;padding:0 6px" title="主治 ${esc(p.attending||dc)}">${esc(dc)}</span>`:''}${esc(p.bed||'（未填床號）')}${p.code?'　'+esc(p.code):''}${(p.issues||[]).some(x=>x.status==='待討論')?` <span class="tag t-warn" title="待與醫師討論">📌 ${p.issues.filter(x=>x.status==='待討論').length}</span>`:''}</div>
-      <div class="c ${hide()?'blur':''}">${esc(p.name||'')}${p.chartNo?' · '+esc(p.chartNo):''}</div>${ptAbxHTML(p)}
-    </div>`;}).join('')||`<div class="small mute" style="padding:12px">${q||S.docF?'找不到符合的病患':'尚無在院病患'}</div>`;
+  S._ptOrder=list.map(p=>p.id);
+  const bedSplit=b=>{const m=String(b||'').trim().match(/^(.*?)[\s\-_]*(\d+[A-Za-z]?)$/);return m&&m[1]?{w:m[1].replace(/[\s\-_]+$/,''),n:m[2]}:{w:'',n:String(b||'').trim()||'（未填）'};};
+  const groups=[];list.forEach(p=>{const k=grp?(docCode(p)||'未填主治'):(bedSplit(p.bed).w||'其他');let g=groups.find(x=>x.k===k);if(!g)groups.push(g={k,L:[]});g.L.push(p);});
+  $('ptList').innerHTML=groups.map(g=>`<div class="bedhd">${esc(g.k)}</div><div class="bedgrid">${g.L.map(p=>{const bs=bedSplit(p.bed),dc=docCode(p),ab=ptAbx(p),iss=(p.issues||[]).filter(x=>x.status==='待討論').length;
+    return `<div class="bedcell ${p.id===S.selId&&!S.archive?'on':''}" data-id="${p.id}" title="${esc((p.bed||'')+' '+(p.code||'')+(ab.length?'｜'+ab.map(x=>x.name+(x.dot?' D'+x.dot:'')).join('、'):''))}">
+      <div class="bn">${grp&&bs.w?`<span style="font-size:12px;font-weight:600">${esc(bs.w)} </span>`:''}${esc(bs.n)}</div>
+      <div class="bc">${esc(p.code||'')}${p.code?'':'<span class="mute">（未填代號）</span>'}</div>
+      <div class="bx">${ab.length?`<span class="tag t-abx" style="font-size:11px;padding:0 5px">${ab.length} 抗生素</span>`:''}${dc&&!grp?`<span class="mute">${esc(dc)}</span>`:''}${iss?`<span title="待討論 ${iss} 項">📌${iss}</span>`:''}</div></div>`;}).join('')}</div>`).join('')||`<div class="small mute" style="padding:12px">${q||S.docF?'找不到符合的病患':'尚無在院病患'}</div>`;
   $('ptCount').textContent=`在院 ${S.data.patients.length} 位`;
   S._abxSig=ptAbxSig();
 }
-$('ptList').onclick=e=>{const it=e.target.closest('.pitem');if(!it)return;S.selId=it.dataset.id;S.archive=null;renderList();renderMain();};
+$('ptList').onclick=e=>{const it=e.target.closest('.bedcell,.pitem');if(!it)return;S.selId=it.dataset.id;S.archive=null;renderList();renderMain();};
 $('ptSearch').oninput=renderList;
 $('chkHide').onchange=()=>{S.data.settings.hideNames=$('chkHide').checked;markDirty();renderList();renderMain();};
 $('btnAddPt').onclick=()=>{
@@ -833,6 +844,10 @@ const TABS=[['overview','總覽'],['basic','基本資料'],['lines','管路'],['
 
 function curPatient(){return S.archive?S.archive.patient:S.data.patients.find(p=>p.id===S.selId)||null;}
 
+function ptNavHTML(p){const o=S._ptOrder||sortedPatients().map(x=>x.id),i=o.indexOf(p.id);if(i<0||o.length<2)return '';const g=k=>S.data.patients.find(x=>x.id===o[k]);const a=i>0?g(i-1):null,b=i<o.length-1?g(i+1):null;
+  return `<div class="pnav"><button id="btnPrevPt" ${a?'':'disabled'} title="${a?esc(a.bed||''):''}">‹ ${a?esc(a.bed||'上一床'):'上一床'}</button><button id="btnNextPt" ${b?'':'disabled'} title="${b?esc(b.bed||''):''}">${b?esc(b.bed||'下一床'):'下一床'} ›</button></div>`;}
+function goPt(step){const p=curPatient();const o=S._ptOrder||[];const i=o.indexOf(p&&p.id);const id=o[i+step];if(!id)return;S.selId=id;S.archive=null;renderList();renderMain();
+  const c=document.querySelector(`.bedcell[data-id="${id}"]`);if(c&&c.scrollIntoView)c.scrollIntoView({block:'nearest'});window.scrollTo&&window.scrollTo({top:0});}
 function renderMain(){
   const p=curPatient(),m=$('main');
   if(!p){m.innerHTML='<div class="empty">尚無病患。點左上「＋ 新增病患」開始。</div>';return;}
@@ -844,7 +859,7 @@ function renderMain(){
     <div class="meta"><span class="${hide()?'blur':''}">${esc(p.name)}${p.chartNo?' · '+esc(p.chartNo):''}</span>
     ${p.attending?' · 主治 '+esc(p.attending):''}${p.sex?' · '+(p.sex==='M'?'男':'女'):''}${ageDisp(p)?' · '+esc(ageDisp(p)):''}${p.template==='peds'&&pmaTxt(p)?' · PMA '+pmaTxt(p):''}
     ${p.wt?' · '+esc(p.wt)+' kg':''}${bwMeta(p)?' · '+bwMeta(p):''} · ${TPL[p.template]} 範本</div></div>
-    <span style="flex:1"></span>${ro?'':`<button id="btnEditMode" class="${S.editMode?'danger':''}">${S.editMode?'完成刪除':'✏️ 刪除模式'}</button><button id="btnDischarge">移到舊病患</button>${S.editMode?'<button id="btnDelPt" class="danger">刪除病患</button>':''}`}</div>
+    <span style="flex:1"></span>${ro?'':ptNavHTML(p)}${ro?'':`<button id="btnEditMode" class="${S.editMode?'danger':''}">${S.editMode?'完成刪除':'✏️ 刪除模式'}</button><button id="btnDischarge">移到舊病患</button>${S.editMode?'<button id="btnDelPt" class="danger">刪除病患</button>':''}`}</div>
     ${S.editMode&&!ro?'<div class="banner">刪除模式：點各分頁的 ✕ 刪除單筆資料。誤刪可以按右上角「復原」。</div>':''}`;
   h+=`<div class="tabs">${TABS.filter(([k])=>(k!=='tpn'||hasTPN(p)||hasFeed(p)||S.tab==='tpn'||(p.template==='peds'&&hasIO(p)&&wtSeries(p).length>0))&&(k!=='vax'||p.template==='peds'||(p.vax||[]).length||S.tab==='vax')).map(([k,t])=>`<button class="tab ${S.tab===k?'on':''}" data-tab="${k}">${t}</button>`).join('')}</div>`;
   h+=`<div id="tabBody">${renderIssueBar(p,S.tab,ro)}${renderTab(p,ro)}</div>`;
@@ -852,6 +867,7 @@ function renderMain(){
   if(!ro&&S._abxSig!==undefined&&ptAbxSig()!==S._abxSig)renderList();
   m.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;renderMain();});
   if($('btnDischarge'))$('btnDischarge').onclick=()=>discharge(p);
+  if($('btnPrevPt'))$('btnPrevPt').onclick=()=>goPt(-1);if($('btnNextPt'))$('btnNextPt').onclick=()=>goPt(1);
   if($('btnEditMode'))$('btnEditMode').onclick=()=>{S.editMode=!S.editMode;renderMain();};
   if($('btnDelPt'))$('btnDelPt').onclick=async()=>{
     if(!await confirmBox('刪除病患',`刪除「${esc((p.bed||'')+' '+(p.code||''))}」的所有資料？<br><br>這適用於建錯或貼錯的病人；正常出院請用「移到舊病患」。刪除後可在本次開啟期間按「復原」救回。`,'刪除',true))return;
