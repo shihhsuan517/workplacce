@@ -427,7 +427,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-11-30b';
+const APP_VER='2026-11-30c';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -3301,7 +3301,7 @@ function bindDrip(p,ro){
 // 檢驗大區（依 ICU 查看順序）；區內依下列代號順序排列，未列者排在最後
 const LAB_RULES=[
   [["72C530","72D530","72E530","72F530","72G530","72I530","72K530","72A530","72L530","72M530","72-419"],"血氣與酸鹼"],
-  [["72-307","72-333","72-335","72-355","72-356","72-357","72-327","72-343","72-329","72-511","72-512","72-331"],"腎臟與電解質"],
+  [["72-307","72-333","72-335","72-332","72-355","72-356","72-357","72-327","72-343","72-329","72-511","72-512","72-331"],"腎臟與電解質"],
   [["72-576","72-571","72-553","72-374","72-545"],"心臟"],
   [["72A001","72-06A","72A015","72B015","72C015","72D015","72E015","72F015","72G015","72H015","72L015","72C001","72D001","72I001","72B001","72E001","72F001","72G001","72H001","72A037","72C037","72B037","72A038","72C038","72B038","72-040","72-041","72A380","72B380","72U380","72-489"],"血液與凝血"],
   [["72-112","72-570","72-919","72A768","72B768","72A906","72B906","72-158","72-767","72A721","72D721","72H721","72L721","72N721","72O721","72-723"],"感染"],
@@ -3333,7 +3333,7 @@ function labDetailBlocks(t){t=(t||'').replace(/\r/g,'').replace(/([^\n])[ \t]*(�
   return t.split(/\n(?=學門別\s*[:：])/).filter(b=>/^學門別\s*[:：]/.test(b.trim())).map(b=>b.trim());}
 function isLabDetail(t){return /檢驗項目\s+檢驗值/.test(t||'')&&labDetailBlocks(t).some(b=>{const m=b.match(/^學門別\s*[:：]\s*(\S+)/);return m&&!LAB_MICRO_DEPT.test(m[1])&&/檢驗項目\s+檢驗值/.test(b);});}
 // 報告無檢驗代號：常見項目對應院內代號（與表格式報告合併、供計算卡片使用）；其餘以名稱為代號
-const LAB_NAME_CODE={B:{'bun':'72-307','bun (b)':'72-307','creatinine':'72-333','creatinine(b)':'72-333','na':'72-355','k':'72-356','cl':'72-357','mg':'72-343','calcium':'72-327','ca':'72-327','inorganic p':'72-329','alt/gpt':'72-361','ast/got':'72-360','alk-p':'72-363','γ-gt':'72-368','r-gt':'72-368','total bilirubin':'72-365','d. bilirubin':'72-366','direct bilirubi':'72-366','albumin':'72-303','albumin (b)':'72-303','total protein':'72-325','tp (b)':'72-325','tp':'72-325','glucose(ac)':'72-314','sugar':'72-314','glucose':'72-314','glucose(b)':'72-314','triglyceride':'72-310','t-cholesterol':'72-305','crp':'72-112','lactate(b)':'72-419','hb-a1c':'72-317','ammonia':'72-534','temperature':'72A530','ph':'72C530','pco2':'72D530','po2':'72E530','chco3':'72F530','hco3':'72F530','ctco2':'72G530','beecf':'72I530','sat':'72K530','fio2':'72L530','aado2':'72M530','ldh':'72-376','lipase':'72-339','amylase(b)':'72-336','nt-probnp':'72-571','troponin-t':'72-576','procalcitonin':'72-570','estimated gfr':'72-335','lactate':'72-419','wbc':'72A001','hemoglobin':'72C001','hematocrit':'72D001','platelets':'72I001'},PL:{'glucose(pl)':'72-314','t-protein (pl)':'72-325','ldh (pl)':'72-376','ph(pl)':'72-745'},BV:{'ph(vein)':'72C530','pco2(vein)':'72D530','po2(vein)':'72E530','chco3(vein)':'72F530','ctco2(vein)':'72G530','beecf(vein)':'72I530','sat(vein)':'72K530'}};
+const LAB_NAME_CODE={B:{'bun':'72-307','bun (b)':'72-307','creatinine':'72-333','creatinine(b)':'72-333','na':'72-355','k':'72-356','cl':'72-357','mg':'72-343','calcium':'72-327','ca':'72-327','inorganic p':'72-329','alt/gpt':'72-361','ast/got':'72-360','alk-p':'72-363','γ-gt':'72-368','r-gt':'72-368','total bilirubin':'72-365','d. bilirubin':'72-366','direct bilirubi':'72-366','albumin':'72-303','albumin (b)':'72-303','total protein':'72-325','tp (b)':'72-325','tp':'72-325','glucose(ac)':'72-314','sugar':'72-314','glucose':'72-314','glucose(b)':'72-314','triglyceride':'72-310','t-cholesterol':'72-305','crp':'72-112','lactate(b)':'72-419','hb-a1c':'72-317','ammonia':'72-534','temperature':'72A530','ph':'72C530','pco2':'72D530','po2':'72E530','chco3':'72F530','hco3':'72F530','ctco2':'72G530','beecf':'72I530','sat':'72K530','fio2':'72L530','aado2':'72M530','ldh':'72-376','lipase':'72-339','amylase(b)':'72-336','nt-probnp':'72-571','troponin-t':'72-576','procalcitonin':'72-570','estimated gfr':'72-335','cystatin c':'72-332','lactate':'72-419','wbc':'72A001','hemoglobin':'72C001','hematocrit':'72D001','platelets':'72I001'},PL:{'glucose(pl)':'72-314','t-protein (pl)':'72-325','ldh (pl)':'72-376','ph(pl)':'72-745'},BV:{'ph(vein)':'72C530','pco2(vein)':'72D530','po2(vein)':'72E530','chco3(vein)':'72F530','ctco2(vein)':'72G530','beecf(vein)':'72I530','sat(vein)':'72K530'}};
 function dispW(ch){const c=ch.codePointAt(0);return (c>=0x2100&&c<=0x214F)||(c>=0x2E80&&c<=0xA4CF)||(c>=0xAC00&&c<=0xD7A3)||(c>=0xF900&&c<=0xFAFF)||(c>=0xFF00&&c<=0xFF60)||(c>=0xFFE0&&c<=0xFFE6)?2:1;}
 function sliceCols(line,a,b){let x=0,o='';for(const ch of line){const w=dispW(ch);if(x>=a&&(b==null||x<b))o+=ch;x+=w;}return o.trim();}
 function colAt(line,word){const i=line.indexOf(word);if(i<0)return -1;let x=0;for(const ch of line.slice(0,i))x+=dispW(ch);return x;}
@@ -3508,7 +3508,7 @@ function cgParts(p){const age=ageYears(p),wt=parseFloat(p.wt),b=bodyW(p);if(p.te
 const cgCalc=(c,w,scr)=>(140-c.age)*w*c.f/(72*scr);
 // ===== CKD-EPI 2021 creatinine–cystatin C（Inker LA, et al. N Engl J Med 2021;385:1737–1749）=====
 const CYS_CITE='CKD-EPI 2021 creatinine–cystatin C（Inker, N Engl J Med 2021）';
-function cysItems(p){return hasLabs(p)?Object.values(p.labs.items).filter(it=>/cystatin/i.test(it.name)&&(!it.sampleType||it.sampleType==='B')):[];}
+function cysItems(p){return hasLabs(p)?Object.values(p.labs.items).filter(it=>(it.code==='72-332'||/cystatin/i.test(it.name))&&(!it.sampleType||it.sampleType==='B')):[];}
 function ckdCrCys(scr,scys,age,female){const A=female?0.7:0.9,B=scr<=A?(female?-0.219:-0.144):-0.544,D=scys<=0.8?-0.323:-0.778;
   return {v:135*Math.pow(scr/A,B)*Math.pow(scys/0.8,D)*Math.pow(0.9961,age)*(female?0.963:1),A,B,C:0.8,D};}
 function cysPairs(p){const age=ageYears(p);if(!(age>=18)||!/^[MF]$/.test(p.sex||''))return [];const out=[];
@@ -3676,7 +3676,7 @@ function labTableHTML(pd,L,forCopy){
   return `<table class="ltbl"><thead><tr><th class="${forCopy?'':'litem'}">項目</th><th>檢體</th><th>單位</th><th>參考值</th>${th}</tr></thead><tbody>${body}</tbody></table>`;
 }
 /* ===== AKI 分期（KDIGO 2026 AKI/AKD guideline，public review draft）：Table 1 判定標準、Table 6 分期、Practice Point 1.1.3／Figure 1 baseline 階層 =====
-   只列依據與數字、不做處置建議；成人限定；cystatin C 未對應院內代碼前不計。 */
+   只列依據與數字、不做處置建議；成人限定；cystatin C（72-332）只列數值，不納入分期。 */
 const AKI_CITE='KDIGO 2026 AKI/AKD guideline（public review draft）Table 1、Table 6；baseline 依 Practice Point 1.1.3 / Figure 1';
 function crSeries(p){if(!hasLabs(p))return [];const out=[];Object.values(p.labs.items).filter(it=>it.code==='72-333'&&(!it.sampleType||it.sampleType==='B')).forEach(it=>Object.entries(it.vals).forEach(([sk,v])=>{const n=labNum(v),t=tsOf(sk);if(n>0&&t)out.push({t,v:n,sk});}));
   return out.sort((a,b)=>a.t-b.t);}
@@ -3762,7 +3762,7 @@ function akiCard(p,ro,compact){const E=akiEval(p);if(!E)return '';if(!E.C.length
     <div class="kv"><span class="k">C（SCr）</span><span style="text-align:right">C${E.c.st}：${esc(E.c.why)}</span></div>
     <div class="kv"><span class="k">U（尿量）</span><span style="text-align:right">${E.uNa&&!E.u.st?`<span class="mute">${esc(E.uNa)}</span>`:`U${E.u.st}：${esc(E.u.why)}${E.uNa?`<div class="small mute">${esc(E.uNa)}</div>`:''}`}</span></div>
     <div class="kv"><span class="k">Baseline SCr</span><span style="text-align:right">${E.B?esc(E.B.txt):'<span class="mute">無</span>'}</span></div>
-    <div class="kv"><span class="k">cystatin C</span><span style="text-align:right" class="mute">院內代碼尚未對應，未納入</span></div>
+    <div class="kv"><span class="k">cystatin C</span><span style="text-align:right" class="mute">${(()=>{let c=null;for(let i=0;i<20;i++){const x=latestLab(p,'72-332','B',i);if(!x)break;if(labNum(x)===labNum(x)){c=x;break;}}const n=c?labNum(c):NaN;return n===n?`最新 ${n} mg/L（${skMD(c.sk)}），只列數值，未納入分期`:'無數值，未納入';})()}</span></div>
     ${ro?'':`<details style="margin-top:6px"><summary class="small" style="cursor:pointer">設定 baseline、尿量區間與損傷標記${(A.uMan||[]).length||((A.uOv||{}).st??'')!==''?'（有手動資料）':''}</summary><div class="grid" style="margin-top:6px">
       <div class="fld"><label>入院前門診 SCr（第 1 層，入院前 8–365 天）</label><input type="number" step="0.01" data-akib="v" value="${esc((A.base||{}).v||'')}"></div>
       <div class="fld"><label>日期</label><input type="date" data-akib="date" value="${esc((A.base||{}).date||'')}"></div>
