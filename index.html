@@ -427,7 +427,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-11-30c';
+const APP_VER='2026-11-30d';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -3632,6 +3632,15 @@ function cgCard(p){const c=cgParts(p);if(!c)return '';const cr=latestLab(p,'72-3
     ${c.W.map(line).join('')}
     <div class="small mute" style="margin-top:6px">${p.sex==='F'?'女性乘 0.85。':'男性不乘校正係數（女性乘 0.85）。'}年齡 ${c.age} 歲；TBW＝基本資料體重；IBW＝${p.sex==='M'?50:45.5} + 0.91 ×（身高 − 152.4）；AdjBW＝IBW + 0.4 ×（TBW − IBW），只在 TBW >120% IBW 時列出。劑量規則的腎功能比對預設用 TBW 的 CrCl；藥品規則註明肥胖改用 AdjBW 時才改用 AdjBW。IBW 那列僅供參考。檢驗表的 Creatinine 下方另有每個時間點的 C-G 計算列。${rrtOn(p)?'<b>已在腎臟替代治療：CrCl 不適用於劑量調整。</b>':''}</div></div>`;}
 const LAB_CARD_AREAS=['血氣與酸鹼','腎臟與電解質','體液：肋膜液'];
+// ===== 衍生判讀卡：預設收起，只顯示一行摘要（開合狀態在本次使用期間記住） =====
+const stripTags=h=>String(h||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+function labFold(k,html,title,sum){if(!html)return '';const open=!!(S.labUI.fold||{})[k];
+  return `<details class="dfold" data-fold="${k}" ${open?'open':''} style="margin:6px 0"><summary style="cursor:pointer;padding:6px 10px;border-radius:8px;background:var(--chip);justify-content:flex-start;font-weight:400"><span class="small"><b>${esc(title)}</b>${sum?`　${sum}`:''}</span></summary>${html}</details>`;}
+function akiSum(p,ro){const h=stripTags(akiCard(p,ro,true)).replace(/^AKI（KDIGO 2026 草案）\s*/,'');return h?esc(h):'';}
+function cgSum(p){const c=cgParts(p),cr=latestLab(p,'72-333');if(!c||!cr)return '';const scr=labNum(cr);if(!(scr>0))return '';const w=c.W.find(([k])=>k==='TBW');return w?`CrCl <b>${cgCalc(c,w[1],scr).toFixed(1)}</b> mL/min（TBW，SCr ${scr}）`:'';}
+function cysSum(p){const x=cysPairs(p)[0];return x?`<b>${x.v.toFixed(1)}</b> mL/min/1.73㎡（${skMD(x.sk)}）`:'';}
+function plSum(p){const h=plCard(p);const m=h.match(/判讀：<b>([^<]+)<\/b>/),t=h.match(/PL 採檢 ([\d\/]+ [\d:]+)/);return m?`<b>${esc(m[1])}</b>${t?`（${t[1]}）`:''}`:'';}
+function abSum(p){const h=abTrendHTML(p),n=(h.match(/共 (\d+) 次血氣/)||[])[1];const ph=latestLab(p,'72C530','B');return n?`共 ${n} 次血氣${ph?`・最新動脈 pH ${esc(ph.value)}（${skMD(ph.sk)}）`:''}`:'';}
 function labPanelsData(p){
   const L=p.labs,cols=labColsShown(p),groups={};
   Object.values(L.items).forEach(it=>{const k=labPanel(it.code,it.sampleType,it.name);(groups[k]=groups[k]||[]).push(it);});
@@ -3800,8 +3809,8 @@ function renderLab(p,ro){
   if(!pd.length)return h+'<div class="todo">這個範圍內沒有檢驗數值。</div>';
   pd.forEach((x,i)=>{
     const open=U.open[x.name]!==false;
-    const cards=x.name==='腎臟與電解質'?akiCard(p,ro)+cgCard(p)+cysCard(p):x.name==='體液：肋膜液'?plCard(p):'';
-    const trend=x.name==='血氣與酸鹼'?abTrendHTML(p):'';
+    const cards=x.name==='腎臟與電解質'?labFold('aki',akiCard(p,ro),'AKI 分期',akiSum(p,ro))+labFold('cg',cgCard(p),'腎功能估算 C-G',cgSum(p))+labFold('cys',cysCard(p),'eGFR（Cr–Cys）',cysSum(p)):x.name==='體液：肋膜液'?labFold('pl',plCard(p),'肋膜液判讀',plSum(p)):'';
+    const trend=x.name==='血氣與酸鹼'?labFold('ab',abTrendHTML(p),'酸鹼時序',abSum(p)):'';
     let y=x,neg=[];
     if(x.name==='感染'){neg=x.items.filter(it=>labIsPCR(it.code)&&x.keep.every(c=>!it.vals[c]||/^(not detected|negative)/i.test(String(it.vals[c].value).trim())));if(neg.length&&!U.pcrAll)y=Object.assign({},x,{items:x.items.filter(it=>!neg.includes(it))});}
     const tog=neg.length?`<div class="small" style="padding:6px 10px"><button class="ghost small" id="btnPcrAll">${U.pcrAll?'收起':'顯示'}呼吸道 PCR 陰性 ${neg.length} 項</button> <span class="mute">${U.pcrAll?'':'（Not Detected／Negative 已收起）'}</span></div>`:'';
@@ -3823,6 +3832,7 @@ function bindLab(p,ro){
   const pd=labPanelsData(p),L=p.labs;
   const tbl=x=>`<div style="font-weight:700;margin:10px 0 6px">${esc(x.name)}</div>`+labTableHTML(x,L,true).replace('<table class="ltbl"','<table style="border-collapse:collapse" border="1"');
   $('labRange').onchange=e=>{S.labUI.range=e.target.value;renderMain();};
+  document.querySelectorAll('details.dfold').forEach(d=>d.addEventListener('toggle',()=>{S.labUI.fold=S.labUI.fold||{};S.labUI.fold[d.dataset.fold]=d.open;}));
   if($('btnPcrAll'))$('btnPcrAll').onclick=()=>{S.labUI.pcrAll=!S.labUI.pcrAll;renderMain();};
   if($('labFrom'))$('labFrom').onchange=e=>{S.labUI.from=e.target.value;renderMain();};
   if($('labTo'))$('labTo').onchange=e=>{S.labUI.to=e.target.value;renderMain();};
