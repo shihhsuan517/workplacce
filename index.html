@@ -230,9 +230,17 @@ tr.old td{opacity:.5;text-decoration:line-through}
 .gbar.expired{opacity:.55;border-right:2px dashed var(--ink)}
 .gbar.once{width:8px!important;height:8px;top:7px;border-radius:50%;transform:translateX(-4px)}
 
+#btnMTools{display:none}
 @media (max-width:720px){
   .body{flex-direction:column}
-  aside{width:auto;max-height:38vh;border-right:none;border-bottom:1px solid var(--line)}
+  aside{width:auto;max-height:none;border-right:none;border-bottom:1px solid var(--line)}
+  #btnMTools{display:block}
+  aside:not(.tools-open) .mtool{display:none!important}
+  #ptCount{display:none}
+  .bedgrid{display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:8px;padding:2px 2px 8px;scroll-snap-type:x proximity}
+  .bedcell{flex:0 0 96px;height:68px;scroll-snap-align:start}
+  .bedcell .bn{font-size:20px}
+  .bedhd{padding:4px 4px 2px}
 }
 </style>
 </head>
@@ -296,13 +304,14 @@ tr.old td{opacity:.5;text-decoration:line-through}
     <aside>
       <div class="top">
         <button class="pri" id="btnPaste">📋 一鍵貼上病人資料／醫囑</button>
-        <button id="btnAddPt">＋ 手動新增病患</button>
-        <button id="btnExportSum">⇩ 匯出去識別摘要</button>
-        <input id="ptSearch" placeholder="搜尋床號、代號、姓名…">
-        <label class="small mute" style="display:flex;gap:6px;align-items:center">
+        <button id="btnMTools" class="ghost small">☰ 搜尋、篩選與其他功能</button>
+        <button id="btnAddPt" class="mtool">＋ 手動新增病患</button>
+        <button id="btnExportSum" class="mtool">⇩ 匯出去識別摘要</button>
+        <input id="ptSearch" class="mtool" placeholder="搜尋床號、代號、姓名…">
+        <label class="small mute mtool" style="display:flex;gap:6px;align-items:center">
           <input type="checkbox" id="chkHide" style="width:auto"> 遮蔽姓名與病歷號
         </label>
-        <div id="docChips" style="display:flex;flex-wrap:wrap;gap:4px"></div>
+        <div id="docChips" class="mtool" style="display:flex;flex-wrap:wrap;gap:4px"></div>
       </div>
       <div class="list" id="ptList"></div>
       <div class="small mute" style="padding:8px 12px;border-top:1px solid var(--line)" id="ptCount"></div>
@@ -436,7 +445,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-11-30f';
+const APP_VER='2026-11-30g';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -828,9 +837,11 @@ function renderList(){
       <div class="bn">${grp&&bs.w?`<span style="font-size:12px;font-weight:600">${esc(bs.w)} </span>`:''}${esc(bs.n)}</div>
       <div class="bc">${esc(p.code||'')}${p.code?'':'<span class="mute">（未填代號）</span>'}</div>
       <div class="bx">${ab.length?`<span class="tag t-abx" style="font-size:11px;padding:0 5px">${ab.length} 抗生素</span>`:''}${dc&&!grp?`<span class="mute">${esc(dc)}</span>`:''}${iss?`<span title="待討論 ${iss} 項">📌${iss}</span>`:''}</div></div>`;}).join('')}</div>`).join('')||`<div class="small mute" style="padding:12px">${q||S.docF?'找不到符合的病患':'尚無在院病患'}</div>`;
+  requestAnimationFrame(()=>{const c=document.querySelector('.bedcell.on');if(c&&window.matchMedia&&window.matchMedia('(max-width:720px)').matches){const g=c.parentElement;g.scrollLeft=Math.max(0,c.offsetLeft-g.offsetLeft-(g.clientWidth-c.offsetWidth)/2);}});
   $('ptCount').textContent=`在院 ${S.data.patients.length} 位`;
   S._abxSig=ptAbxSig();
 }
+$('btnMTools').onclick=()=>{const a=document.querySelector('aside');a.classList.toggle('tools-open');$('btnMTools').textContent=a.classList.contains('tools-open')?'▴ 收起搜尋與功能':'☰ 搜尋、篩選與其他功能';};
 $('ptList').onclick=e=>{const it=e.target.closest('.bedcell,.pitem');if(!it)return;S.selId=it.dataset.id;S.archive=null;renderList();renderMain();};
 $('ptSearch').oninput=renderList;
 $('chkHide').onchange=()=>{S.data.settings.hideNames=$('chkHide').checked;markDirty();renderList();renderMain();};
