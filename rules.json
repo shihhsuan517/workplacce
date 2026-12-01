@@ -1,5 +1,5 @@
 {
- "version": "2026-12-01a",
+ "version": "2026-12-01b",
  "updated": "2026-12-01",
  "rules": [
   {
@@ -6295,7 +6295,11 @@
     "smx-tmp",
     "tmp-smx",
     "smx/tmp",
-    "tmp/smx"
+    "tmp/smx",
+    "smz",
+    "smz-tmp",
+    "smz/tmp",
+    "sulfamethoxazole/trimethoprim"
    ],
    "excludeRe": "polymyxin|ophth|eye|oint|gramicidin",
    "status": "verified",
