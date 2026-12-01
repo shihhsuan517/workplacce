@@ -1,6 +1,6 @@
 {
- "version": "2026-11-25b",
- "updated": "2026-11-25",
+ "version": "2026-12-01a",
+ "updated": "2026-12-01",
  "rules": [
   {
    "id": "dexmedetomidine",
@@ -6277,6 +6277,465 @@
     ],
     "info": {
      "alert": "兒科常用 6–12 mg/kg QD，max 800 mg/dose；腎功能 <50 延長間隔。"
+    }
+   }
+  },
+  {
+   "id": "sulfamethoxazole-trimethoprim",
+   "label": "Sulfamethoxazole/Trimethoprim",
+   "names": [
+    "sulfamethoxazole",
+    "trimethoprim",
+    "baktar",
+    "sevatrim",
+    "bactrim",
+    "septra",
+    "cotrimoxazole",
+    "co-trimoxazole",
+    "smx-tmp",
+    "tmp-smx",
+    "smx/tmp",
+    "tmp/smx"
+   ],
+   "excludeRe": "polymyxin|ophth|eye|oint|gramicidin",
+   "status": "verified",
+   "source": [
+    {
+     "ref": "Lexicomp (UpToDate Lexidrug) Pediatric and Neonatal — Sulfamethoxazole and Trimethoprim（Last Updated 11/19/26）",
+     "sections": "Dosing: Pediatric（全部展開）; Altered Kidney/Liver Function: Pediatric; Dosing: Adult（全部展開）; Altered Kidney/Liver Function: Adult; Administration; Storage; Contraindications; Warnings; Adverse Reactions; Interactions; Monitoring; Dosage Forms; Pharmacokinetics",
+     "addedAt": "2026-12-01",
+     "by": "JC"
+    }
+   ],
+   "doseUnit": "mg",
+   "doseCalc": "tmp",
+   "doseNote": "劑量以 trimethoprim（TMP）成分計；SMX:TMP 固定 5:1。DS 錠 800/160 mg、SS 錠 400/80 mg、注射液每 mL 含 SMX 80 mg + TMP 16 mg。",
+   "usual": {
+    "text": "以 TMP 計。IV 一般 8–20 mg/kg/day 分 q6–12h。PCP 治療 15–20 mg/kg/day 分 3–4 次 × 21 天（中重度加類固醇；部分資料顯示約 10 mg/kg/day 效果相近）。S. maltophilia（HAP/VAP、菌血症，合併其他藥）IV 8–12 或 10–15 mg/kg/day 分 2–3 次，部分專家 max 960 mg/day。口服一般 1–2 DS q12–24h。PCP 預防 1 DS 或 1 SS QD，或 1 DS TIW。單純膀胱炎 1 DS BID（女 3 天、男 7 天）。"
+   },
+   "doses": [
+    {
+     "ind": "IV 一般（8–20 mg TMP/kg/day 分 q6–12h）",
+     "routes": [
+      "IV"
+     ],
+     "lo": 8,
+     "hi": 20,
+     "unit": "mg/kg",
+     "per": "day"
+    },
+    {
+     "ind": "PCP 治療（15–20 mg TMP/kg/day 分 3–4 次）",
+     "routes": [
+      "IV",
+      "PO",
+      "NG"
+     ],
+     "lo": 15,
+     "hi": 20,
+     "unit": "mg/kg",
+     "per": "day"
+    },
+    {
+     "ind": "Nocardia、S. maltophilia、MRSA 骨髓炎等（5–15 mg TMP/kg/day）",
+     "routes": [
+      "IV",
+      "PO",
+      "NG"
+     ],
+     "lo": 5,
+     "hi": 15,
+     "unit": "mg/kg",
+     "per": "day"
+    },
+    {
+     "ind": "口服固定劑量（1 SS～2 DS／次）",
+     "routes": [
+      "PO",
+      "NG"
+     ],
+     "lo": 80,
+     "hi": 320,
+     "unit": "mg"
+    }
+   ],
+   "renal": {
+    "method": "CG",
+    "text": "專家意見（Golightly 2013、HHS OI 2020、Nahata 1995、Nemecek 2019）；依常用劑量欄減量。",
+    "byRoute": {
+     "IV": {
+      "bands": [
+       {
+        "min": 30,
+        "minEx": true,
+        "max": 9999,
+        "text": "CrCl >30：不需調整。"
+       },
+       {
+        "min": 15,
+        "max": 30,
+        "maxIn": true,
+        "level": "warn",
+        "text": "CrCl 15–30：減為常用劑量約 50%（例：常用 8–12 mg/kg/day → 4–6 mg/kg/day 分 2 次；15–20 mg/kg/day → 7.5–10 mg/kg/day 分 2–4 次；口服 1 DS q12h → 1 DS 一次後 1 SS q12h）。嚴重感染部分專家前 1–2 天給未調整劑量。"
+       },
+       {
+        "min": 0,
+        "max": 15,
+        "level": "warn",
+        "text": "CrCl <15：減為常用劑量約 25–50%，小心使用並監測（例：8–12 mg/kg/day → 2–3 mg/kg QD 或 4–6 mg/kg q24–48h；15–20 mg/kg/day → 4–5 mg/kg QD 或 7.5–10 mg/kg q24–48h）。"
+       }
+      ],
+      "HD": {
+       "text": "可被透析（low-flux 4 小時：TMP 44%、SMX 57%）。依 CrCl <15 的建議；透析日劑量在透析後給。治療 PCP 可考慮 TDM（TMP 目標 5–8 mcg/mL）。",
+       "afterHD": true
+      },
+      "PD": {
+       "text": "不易被透析，依 CrCl <15 的建議。PCP 可考慮 TDM（TMP 5–8 mcg/mL）。"
+      },
+      "CRRT": {
+       "text": "CVVH／CVVHD／CVVHDF：SMX、TMP 大量被移除，不需調整。"
+      },
+      "PIRRT": {
+       "text": "PIRRT（血流與透析液 170 mL/min、6–8 小時）：不需調整。"
+      }
+     },
+     "PO": {
+      "bands": [
+       {
+        "min": 30,
+        "minEx": true,
+        "max": 9999,
+        "text": "CrCl >30：不需調整。"
+       },
+       {
+        "min": 15,
+        "max": 30,
+        "maxIn": true,
+        "level": "warn",
+        "text": "CrCl 15–30：減為常用劑量約 50%（例：常用 8–12 mg/kg/day → 4–6 mg/kg/day 分 2 次；15–20 mg/kg/day → 7.5–10 mg/kg/day 分 2–4 次；口服 1 DS q12h → 1 DS 一次後 1 SS q12h）。嚴重感染部分專家前 1–2 天給未調整劑量。"
+       },
+       {
+        "min": 0,
+        "max": 15,
+        "level": "warn",
+        "text": "CrCl <15：減為常用劑量約 25–50%，小心使用並監測（例：8–12 mg/kg/day → 2–3 mg/kg QD 或 4–6 mg/kg q24–48h；15–20 mg/kg/day → 4–5 mg/kg QD 或 7.5–10 mg/kg q24–48h）。"
+       }
+      ],
+      "HD": {
+       "text": "可被透析（low-flux 4 小時：TMP 44%、SMX 57%）。依 CrCl <15 的建議；透析日劑量在透析後給。治療 PCP 可考慮 TDM（TMP 目標 5–8 mcg/mL）。",
+       "afterHD": true
+      },
+      "PD": {
+       "text": "不易被透析，依 CrCl <15 的建議。PCP 可考慮 TDM（TMP 5–8 mcg/mL）。"
+      },
+      "CRRT": {
+       "text": "CVVH／CVVHD／CVVHDF：SMX、TMP 大量被移除，不需調整。"
+      },
+      "PIRRT": {
+       "text": "PIRRT（血流與透析液 170 mL/min、6–8 小時）：不需調整。"
+      }
+     }
+    }
+   },
+   "hepatic": {
+    "none": true,
+    "text": "CTP A–C 不需調整（仿單：顯著肝損傷禁用，但一般認為任何程度肝功能不全皆可使用）。疑似 SMX 引起肝損傷時考慮停藥。"
+   },
+   "elderly": {
+    "age": 65,
+    "text": "高齡 TMP 清除率約降 19%；不良反應較嚴重（高血鉀、低血鈉、骨髓抑制），小心使用。"
+   },
+   "concomitant": [
+    {
+     "re": "dofetilide",
+     "text": "Dofetilide（Risk X，禁忌）：trimethoprim 升高 dofetilide 濃度，禁止併用。"
+    },
+    {
+     "re": "captopril|enalapril|lisinopril|ramipril|perindopril|imidapril|losartan|valsartan|irbesartan|telmisartan|olmesartan|candesartan|sacubitril|entresto",
+     "text": "ACEI／ARB（Risk D）：trimethoprim 加重高血鉀；盡量避免，併用時密切監測 K（腎功能不全、高齡、其他升 K 藥物風險更高）。"
+    },
+    {
+     "re": "spironolactone|eplerenone|amiloride|triamterene|finerenone",
+     "text": "保鉀利尿劑（Risk C）：高血鉀風險增加，監測 K。"
+    },
+    {
+     "re": "methotrexate",
+     "text": "Methotrexate（Risk D）：骨髓抑制等毒性增加，考慮避免併用。"
+    },
+    {
+     "re": "warfarin|coumadin",
+     "text": "Warfarin（Risk D）：抗凝作用增加；開始前考慮 warfarin 減量 10–20%，密切監測 INR。"
+    },
+    {
+     "re": "phenytoin|fosphenytoin",
+     "text": "Phenytoin（Risk C）：濃度上升，監測。"
+    },
+    {
+     "re": "leucovorin|levoleucovorin",
+     "text": "Leucovorin（Risk X 用於 PCP）：降低 TMP 療效；治療 PCP 時避免併用。"
+    },
+    {
+     "re": "glimepiride|gliclazide|glipizide|glibenclamide|glyburide|repaglinide",
+     "text": "Sulfonylurea／repaglinide（Risk C）：低血糖風險增加。"
+    },
+    {
+     "re": "procainamide",
+     "text": "Procainamide（Risk D）：濃度與 QTc 延長增加，考慮替代。"
+    },
+    {
+     "re": "cyclosporin",
+     "text": "Cyclosporine（Risk C）：腎毒性與高血鉀增加。"
+    },
+    {
+     "re": "digoxin",
+     "text": "Digoxin（Risk C）：濃度上升，監測。"
+    },
+    {
+     "re": "azathioprine|mercaptopurine",
+     "text": "Azathioprine／mercaptopurine（Risk C）：骨髓抑制增加。"
+    },
+    {
+     "re": "metformin",
+     "text": "Metformin（Risk C）：TMP 抑制 MATE，metformin 濃度上升。"
+    },
+    {
+     "re": "dapsone",
+     "text": "Dapsone（Risk C）：兩者濃度上升、變性血紅素血症。"
+    },
+    {
+     "re": "amantadine|memantine",
+     "text": "Amantadine／memantine（Risk C）：肌躍症或譫妄風險增加。"
+    },
+    {
+     "re": "lamivudine|zidovudine",
+     "text": "Lamivudine／zidovudine（Risk C）：濃度上升；zidovudine 合併嗜中性球低下。"
+    },
+    {
+     "re": "pyrimethamine",
+     "text": "Pyrimethamine（Risk C）：血液毒性與皮膚反應增加。"
+    },
+    {
+     "re": "methenamine",
+     "text": "Methenamine（Risk X）：尿中形成沉澱，避免併用。"
+    },
+    {
+     "re": "rifampin|rifampicin",
+     "text": "Rifampin（Risk C）：降低 SMX、TMP 濃度。"
+    }
+   ],
+   "notes": [
+    "禁忌：磺胺類／TMP 過敏、藥物性免疫血小板低下史、葉酸缺乏巨母細胞貧血、<2 個月（仿單；CDC <4 週）、顯著肝損傷或嚴重腎病（未監測時）、併用 dofetilide。",
+    "高血鉀（TMP 類 amiloride 作用）、低血鈉、低血糖、代謝性酸中毒；Cr 上升可能是腎小管分泌受抑，不一定代表 GFR 下降。",
+    "SJS/TEN、DRESS、AGEP、無菌性腦膜炎；骨髓抑制（貧血、嗜中性球及血小板低下、TTP、HLH）；G6PD 缺乏溶血；肝毒性。",
+    "監測：CBC、腎功能、Na、K、血糖、排便；長期使用加驗肝功能。門診高劑量（>5 mg TMP/kg/day）監測 Cr、K。",
+    "TMP 平均濃度 >5–8 mg/L 與貧血、嗜中性球低下、氮血症增加相關（Hughes 1995）。",
+    "IV：每 5 mL 以 75／100／125 mL D5W 稀釋（室溫穩定 2／4／6 小時，勿冷藏），輸注 60–90 分鐘；不可 IM。管灌：懸液以至少 3 倍水稀釋，錠劑不建議。",
+    "PK：口服吸收 90–100%；SMX t½ 9–13 hr、TMP 8–11 hr，腎衰竭延長；SMX 經 CYP2C9、NAT2 代謝。"
+   ],
+   "info": {
+    "up": "2026-12-01",
+    "times": [
+     "—",
+     "PO 1–4 hr",
+     "t½ 8–13 hr"
+    ],
+    "tnote": "劑量以 TMP 計；DS 800/160、SS 400/80、IV 80/16 mg/mL",
+    "prep": "5 mL 稀釋於 75–125 mL D5W，60–90 分鐘輸注；稀釋後 2–6 小時內用完，勿冷藏。",
+    "alert": "以 TMP 成分計量；高血鉀、低血鈉、骨髓抑制、SJS；<2 個月禁用（核黃疸）。"
+   },
+   "peds": {
+    "source": [
+     {
+      "ref": "Lexicomp (UpToDate Lexidrug) Pediatric and Neonatal — Sulfamethoxazole and Trimethoprim（Last Updated 11/19/26）",
+      "sections": "Dosing: Pediatric（全部展開）; Altered Kidney/Liver Function: Pediatric; Dosing: Adult（全部展開）; Altered Kidney/Liver Function: Adult; Administration; Storage; Contraindications; Warnings; Adverse Reactions; Interactions; Monitoring; Dosage Forms; Pharmacokinetics",
+      "addedAt": "2026-12-01",
+      "by": "JC"
+     }
+    ],
+    "doseCalc": "tmp",
+    "avoid": [
+     {
+      "ageLt": 0.1667,
+      "level": "warn",
+      "text": "<2 個月禁用（仿單；CDC 為 <4 週）：磺胺類競爭 bilirubin 結合，核黃疸風險；除非無替代（如 PCP）。"
+     }
+    ],
+    "doses": [
+     {
+      "ind": "一般（≥2 個月）8–12 mg TMP/kg/day 分 q12h",
+      "routes": [
+       "IV",
+       "PO",
+       "NG"
+      ],
+      "lo": 8,
+      "hi": 12,
+      "unit": "mg/kg",
+      "per": "day",
+      "max": {
+       "v": 320,
+       "unit": "mg"
+      }
+     },
+     {
+      "ind": "PCP 治療 15–20 mg TMP/kg/day 分 q6–8h",
+      "routes": [
+       "IV",
+       "PO",
+       "NG"
+      ],
+      "lo": 15,
+      "hi": 20,
+      "unit": "mg/kg",
+      "per": "day"
+     },
+     {
+      "ind": "腦膜炎（替代）IV 10–20 mg TMP/kg/day 分 q6–12h",
+      "routes": [
+       "IV"
+      ],
+      "lo": 10,
+      "hi": 20,
+      "unit": "mg/kg",
+      "per": "day"
+     },
+     {
+      "ind": "PCP 預防 5–10 mg TMP/kg/day（150 mg/m²/day），可分 q12h、每週 2–3 天",
+      "routes": [
+       "PO",
+       "NG"
+      ],
+      "lo": 5,
+      "hi": 10,
+      "unit": "mg/kg",
+      "per": "day",
+      "max": {
+       "v": 160,
+       "unit": "mg"
+      }
+     },
+     {
+      "ind": "UTI 預防 2–3 mg TMP/kg/dose QD",
+      "routes": [
+       "PO",
+       "NG"
+      ],
+      "lo": 2,
+      "hi": 3,
+      "unit": "mg/kg"
+     }
+    ],
+    "renal": {
+     "text": "常用 5–12 mg/kg/day（1–2 次）：CrCl 15–30 小心監測；<15 不建議。常用 15–20 mg/kg/day（3–4 次）：15–30 給每日劑量 50% 分 2–3 次；<15 給 25–50% 分 1–2 次。HD：3–5 mg TMP/kg q24h（PCP 5 mg/kg q12h），透析後給，可在透析後追加 2.5 mg/kg。PD 依 <15。CRRT 不需調整。",
+     "bands": [
+      {
+       "min": 30,
+       "max": 9999,
+       "text": "不需調整。"
+      },
+      {
+       "min": 15,
+       "max": 30,
+       "level": "warn",
+       "text": "常用 15–20 mg/kg/day → 50% 分 2–3 次；常用 5–12 mg/kg/day → 小心並監測。"
+      },
+      {
+       "min": 0,
+       "max": 15,
+       "level": "warn",
+       "text": "常用 15–20 mg/kg/day → 25–50% 分 1–2 次；常用 5–12 mg/kg/day → 不建議使用。"
+      }
+     ]
+    },
+    "hepatic": {
+     "text": "仿單無調整；小心使用，顯著肝損傷禁用。"
+    },
+    "concomitant": [
+     {
+      "re": "dofetilide",
+      "text": "Dofetilide（Risk X，禁忌）：trimethoprim 升高 dofetilide 濃度，禁止併用。"
+     },
+     {
+      "re": "captopril|enalapril|lisinopril|ramipril|perindopril|imidapril|losartan|valsartan|irbesartan|telmisartan|olmesartan|candesartan|sacubitril|entresto",
+      "text": "ACEI／ARB（Risk D）：trimethoprim 加重高血鉀；盡量避免，併用時密切監測 K（腎功能不全、高齡、其他升 K 藥物風險更高）。"
+     },
+     {
+      "re": "spironolactone|eplerenone|amiloride|triamterene|finerenone",
+      "text": "保鉀利尿劑（Risk C）：高血鉀風險增加，監測 K。"
+     },
+     {
+      "re": "methotrexate",
+      "text": "Methotrexate（Risk D）：骨髓抑制等毒性增加，考慮避免併用。"
+     },
+     {
+      "re": "warfarin|coumadin",
+      "text": "Warfarin（Risk D）：抗凝作用增加；開始前考慮 warfarin 減量 10–20%，密切監測 INR。"
+     },
+     {
+      "re": "phenytoin|fosphenytoin",
+      "text": "Phenytoin（Risk C）：濃度上升，監測。"
+     },
+     {
+      "re": "leucovorin|levoleucovorin",
+      "text": "Leucovorin（Risk X 用於 PCP）：降低 TMP 療效；治療 PCP 時避免併用。"
+     },
+     {
+      "re": "glimepiride|gliclazide|glipizide|glibenclamide|glyburide|repaglinide",
+      "text": "Sulfonylurea／repaglinide（Risk C）：低血糖風險增加。"
+     },
+     {
+      "re": "procainamide",
+      "text": "Procainamide（Risk D）：濃度與 QTc 延長增加，考慮替代。"
+     },
+     {
+      "re": "cyclosporin",
+      "text": "Cyclosporine（Risk C）：腎毒性與高血鉀增加。"
+     },
+     {
+      "re": "digoxin",
+      "text": "Digoxin（Risk C）：濃度上升，監測。"
+     },
+     {
+      "re": "azathioprine|mercaptopurine",
+      "text": "Azathioprine／mercaptopurine（Risk C）：骨髓抑制增加。"
+     },
+     {
+      "re": "metformin",
+      "text": "Metformin（Risk C）：TMP 抑制 MATE，metformin 濃度上升。"
+     },
+     {
+      "re": "dapsone",
+      "text": "Dapsone（Risk C）：兩者濃度上升、變性血紅素血症。"
+     },
+     {
+      "re": "amantadine|memantine",
+      "text": "Amantadine／memantine（Risk C）：肌躍症或譫妄風險增加。"
+     },
+     {
+      "re": "lamivudine|zidovudine",
+      "text": "Lamivudine／zidovudine（Risk C）：濃度上升；zidovudine 合併嗜中性球低下。"
+     },
+     {
+      "re": "pyrimethamine",
+      "text": "Pyrimethamine（Risk C）：血液毒性與皮膚反應增加。"
+     },
+     {
+      "re": "methenamine",
+      "text": "Methenamine（Risk X）：尿中形成沉澱，避免併用。"
+     },
+     {
+      "re": "rifampin|rifampicin",
+      "text": "Rifampin（Risk C）：降低 SMX、TMP 濃度。"
+     }
+    ],
+    "notes": [
+     "一般最大 320 mg TMP/dose；部分適應症（UTI 口服、AOM、PCP 預防）max 160 mg/dose。",
+     "UTI 治療：PO 6–12 mg/kg/day 分 q12h（max 160 mg/dose）；IV 8–10 mg/kg/day 分 q6–12h。骨關節降階 PO 15 mg/kg/day 分 q8h（6–20）。",
+     "IV 稀釋：一般 1:25（5 mL 於 125 mL D5W），限水 1:15（5 mL 於 75 mL）。",
+     "部分劑型含 propylene glycol、benzyl alcohol，新生兒小心。"
+    ],
+    "info": {
+     "alert": "以 TMP 計；<2 個月禁用；一般 8–12 mg/kg/day q12h，max 320 mg/dose。"
     }
    }
   },
