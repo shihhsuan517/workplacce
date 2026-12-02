@@ -444,7 +444,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-01c';
+const APP_VER='2026-12-02a';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -3011,7 +3011,12 @@ function pedsDoseTag(m,p){
   if(ord&&ord[2].toLowerCase()===u.toLowerCase()&&!/day|^d$/i.test(ord[3]||''))return `<span class="tag t-warn">未填體重；依醫囑 ${ord[1]} ${u}/kg 推算約 ${fmtN(+(v/parseFloat(ord[1])).toPrecision(3))} kg</span>`;
   return lq;
 }
-function medRow(m,p){
+// 手動排序：p.medOrder 存藥品 key 的順序（只在同類別內生效）；新藥排在該組最後
+const medOK=m=>m.key||m.name;
+function medSortGroup(p,g){const O=p.medOrder||[];const ix=m=>{const i=O.indexOf(medOK(m));return i<0?1e6:i;};return g.map((m,i)=>({m,i})).sort((a,b)=>ix(a.m)-ix(b.m)||a.i-b.i).map(x=>x.m);}
+function medMove(p,key,cls,dir){const g=medSortGroup(p,(p.medList||[]).filter(m=>m.cls===cls));const i=g.findIndex(m=>medOK(m)===key),j=i+dir;if(i<0||j<0||j>=g.length)return;[g[i],g[j]]=[g[j],g[i]];
+  const keys=g.map(medOK),O=(p.medOrder||[]).filter(k=>!keys.includes(k));p.medOrder=O.concat(keys);}
+function medRow(m,p,mv){
   const [cls,lab]=CLS_TAG[m.cls];
   let sub=m.spec;
   if(m.cls==='fluid'&&m.forDrug)sub='稀釋用：'+m.forDrug;
@@ -3032,7 +3037,7 @@ function medRow(m,p){
     else{const L=p.medLog&&p.medLog[m.key];if(L&&(L.start||L.first))st=`起 ${L.start?'':'≤ '}${(L.start||L.first).slice(5).replace('-','/')}`;}
   }
   return `<div class="medrow ${m.cls==='exp'?'old':''}"><div><div class="mn">${del}${esc(m.display)}</div><div class="md">${esc(sub+notes)}</div>${st?`<div class="md" style="color:var(--navy2)">${esc(st)}</div>`:''}${rwarn.length?`<div class="md">${rwarn.map(x=>`<div class="under">⚠ ${esc(x.k)}：${esc(x.t)}</div>`).join('')}<a class="small" href="#" onclick="S.tab='rules';renderMain();return false">詳見劑量規則</a></div>`:''}</div>
-    <div class="right"><b>${esc(m.dose)}</b> ${esc(m.freq)}<br><span class="tag ${cls}">${lab}</span>${extra}</div></div>`;
+    <div class="right"><b>${esc(m.dose)}</b> ${esc(m.freq)}<br><span class="tag ${cls}">${lab}</span>${extra}${mv?`<div style="margin-top:4px;white-space:nowrap"><button class="small ghost" data-mvup="${esc(medOK(m))}" data-cls="${m.cls}" ${mv.first?'disabled':''} title="上移">▲</button> <button class="small ghost" data-mvdn="${esc(medOK(m))}" data-cls="${m.cls}" ${mv.last?'disabled':''} title="下移">▼</button></div>`:''}</div></div>`;
 }
 function renderMeds(p,ro){
   const list=p.medList||[];
@@ -3045,8 +3050,10 @@ function renderMeds(p,ro){
   if(!list.length)return h+(hasOrd?'<div class="todo">醫囑紀錄中目前沒有使用中的藥品。</div>'+renderOrders(p,ro):'<div class="todo">還沒有用藥資料。按上方按鈕，貼上「目前用藥」或整份「醫囑列印紀錄」皆可，系統會自動判斷格式。</div>');
   const groups=[['drip','輸注'],['pn','靜脈營養（PN）'],['fluid','輸液／稀釋液'],['abx','抗生素'],['reg','常規用藥'],['prn','PRN'],['once','單次'],['exp','已到期']];
   h+=`<div class="card"><h3>目前用藥${hasOrd?' <span class="small mute">（由醫囑起迄中仍使用中的藥品推得）</span>':''}</h3>`;
-  groups.forEach(([k,t])=>{const g=list.filter(m=>m.cls===k);if(!g.length)return;
-    h+=`<div class="secT">${t}（${g.length}）</div>`+g.map(m=>medRow(m,p)).join('');});
+  const canMv=S.editMode&&!S.archive&&!ro;
+  if(canMv&&(p.medOrder||[]).length)h+=`<div class="row small" style="margin:-4px 0 6px"><span class="mute">已手動排序（同類別內）。</span><button class="small ghost" id="btnMedOrderReset">恢復預設順序</button></div>`;
+  groups.forEach(([k,t])=>{const g=medSortGroup(p,list.filter(m=>m.cls===k));if(!g.length)return;
+    h+=`<div class="secT">${t}（${g.length}）</div>`+g.map((m,i)=>medRow(m,p,canMv&&g.length>1?{first:i===0,last:i===g.length-1}:null)).join('');});
   h+='</div>';
   if(hasOrd)h+=renderOrders(p,ro);
   // 抗生素療程
@@ -3100,7 +3107,7 @@ function startText(p){
 }
 function medsSoapText(p){
   const order=['drip','pn','abx','reg','prn','once'],inList=true;
-  const act=(p.medList||[]).filter(m=>!m.expired&&m.cls!=='fluid').sort((a,b)=>order.indexOf(a.cls)-order.indexOf(b.cls));
+  const act=order.flatMap(c=>medSortGroup(p,(p.medList||[]).filter(m=>!m.expired&&m.cls===c)));
   return act.map(m=>{
     let s=`${m.display} ${m.dose}${m.route?' '+m.route:''} ${m.freq}`;
     if(m.isDrip){
@@ -3123,6 +3130,8 @@ function bindMeds(p,ro){
   document.querySelectorAll('[data-crrt]').forEach(el=>el.onchange=()=>{p.crrt=p.crrt||{};p.crrt[el.dataset.crrt]=el.value;markDirty();renderMain();});
   document.querySelectorAll('[data-apttctl]').forEach(el=>el.onchange=()=>{S.data.settings=S.data.settings||{};S.data.settings.apttCtl=el.value;markDirty();renderMain();});
   if($('btnRepaste'))$('btnRepaste').onclick=()=>openPaste(p.id);
+  document.querySelectorAll('[data-mvup],[data-mvdn]').forEach(b=>b.onclick=()=>{medMove(p,b.dataset.mvup||b.dataset.mvdn,b.dataset.cls,b.dataset.mvup?-1:1);markDirty();const y=window.scrollY;renderMain();try{window.scrollTo(0,y);}catch(e){}});
+  if($('btnMedOrderReset'))$('btnMedOrderReset').onclick=()=>{delete p.medOrder;markDirty();renderMain();toast('已恢復預設順序');};
   if($('btnCopySoapMeds'))$('btnCopySoapMeds').onclick=async()=>{toast(await copyText(medsSoapText(p))?'已複製用藥清單':'複製失敗');};
   if($('startDet'))$('startDet').addEventListener('toggle',e=>{S.startOpen=e.target.open;});
   if($('btnCopyStart'))$('btnCopyStart').onclick=async(ev)=>{ev.preventDefault();ev.stopPropagation();toast(await copyText(startText(p))?'已複製起始時間清單':'複製失敗');};
