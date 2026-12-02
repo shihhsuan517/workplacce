@@ -66,6 +66,8 @@ aside .list{overflow-y:auto;flex:1;padding:6px}
 .bedcell .bx{font-size:11px;display:flex;flex-wrap:wrap;gap:3px;align-items:center;max-height:38px;overflow:hidden}
 .bedcell:hover{background:var(--chip)}
 .bedcell.on{background:var(--navy);border-color:var(--navy);color:#fff}.bedcell.on .bn{color:#fff}
+.mvbtns{display:none}@media (pointer:coarse){.mvbtns{display:block}}
+.medrow.dragging{opacity:.4}.medrow.dropB{box-shadow:inset 0 3px 0 var(--navy)}.medrow.dropA{box-shadow:inset 0 -3px 0 var(--navy)}
 .pnav{display:flex;gap:6px;align-items:center}.pnav button{min-width:96px}
 .pitem:hover{background:var(--chip)}
 .pitem.on{background:var(--navy);color:#fff}
@@ -444,7 +446,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-02a';
+const APP_VER='2026-12-02b';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -3016,6 +3018,8 @@ const medOK=m=>m.key||m.name;
 function medSortGroup(p,g){const O=p.medOrder||[];const ix=m=>{const i=O.indexOf(medOK(m));return i<0?1e6:i;};return g.map((m,i)=>({m,i})).sort((a,b)=>ix(a.m)-ix(b.m)||a.i-b.i).map(x=>x.m);}
 function medMove(p,key,cls,dir){const g=medSortGroup(p,(p.medList||[]).filter(m=>m.cls===cls));const i=g.findIndex(m=>medOK(m)===key),j=i+dir;if(i<0||j<0||j>=g.length)return;[g[i],g[j]]=[g[j],g[i]];
   const keys=g.map(medOK),O=(p.medOrder||[]).filter(k=>!keys.includes(k));p.medOrder=O.concat(keys);}
+function medMoveTo(p,key,cls,tKey,after){const g=medSortGroup(p,(p.medList||[]).filter(m=>m.cls===cls));const keys=g.map(medOK);const i=keys.indexOf(key);if(i<0||key===tKey)return false;keys.splice(i,1);let j=keys.indexOf(tKey);if(j<0)return false;keys.splice(after?j+1:j,0,key);
+  const O=(p.medOrder||[]).filter(k=>!keys.includes(k));p.medOrder=O.concat(keys);return true;}
 function medRow(m,p,mv){
   const [cls,lab]=CLS_TAG[m.cls];
   let sub=m.spec;
@@ -3036,8 +3040,8 @@ function medRow(m,p,mv){
     if(m.fromOrders&&m.startAt){st=`起 ${m.startMaybeEarlier?'≤ ':''}${m.startAt}${m.dot!=null&&!m.abx?`・累計 ${m.dot} 天`:''}${m.segAt&&m.segAt!==m.startAt?`・目前處方自 ${m.segAt}`:''}`;}
     else{const L=p.medLog&&p.medLog[m.key];if(L&&(L.start||L.first))st=`起 ${L.start?'':'≤ '}${(L.start||L.first).slice(5).replace('-','/')}`;}
   }
-  return `<div class="medrow ${m.cls==='exp'?'old':''}"><div><div class="mn">${del}${esc(m.display)}</div><div class="md">${esc(sub+notes)}</div>${st?`<div class="md" style="color:var(--navy2)">${esc(st)}</div>`:''}${rwarn.length?`<div class="md">${rwarn.map(x=>`<div class="under">⚠ ${esc(x.k)}：${esc(x.t)}</div>`).join('')}<a class="small" href="#" onclick="S.tab='rules';renderMain();return false">詳見劑量規則</a></div>`:''}</div>
-    <div class="right"><b>${esc(m.dose)}</b> ${esc(m.freq)}<br><span class="tag ${cls}">${lab}</span>${extra}${mv?`<div style="margin-top:4px;white-space:nowrap"><button class="small ghost" data-mvup="${esc(medOK(m))}" data-cls="${m.cls}" ${mv.first?'disabled':''} title="上移">▲</button> <button class="small ghost" data-mvdn="${esc(medOK(m))}" data-cls="${m.cls}" ${mv.last?'disabled':''} title="下移">▼</button></div>`:''}</div></div>`;
+  return `<div class="medrow ${m.cls==='exp'?'old':''}"${mv?` draggable="true" data-dk="${esc(medOK(m))}" data-dcls="${m.cls}" style="cursor:grab"`:''}><div><div class="mn">${mv?'<span class="mute" title="拖曳排序" style="cursor:grab;margin-right:4px">⠿</span>':''}${del}${esc(m.display)}</div><div class="md">${esc(sub+notes)}</div>${st?`<div class="md" style="color:var(--navy2)">${esc(st)}</div>`:''}${rwarn.length?`<div class="md">${rwarn.map(x=>`<div class="under">⚠ ${esc(x.k)}：${esc(x.t)}</div>`).join('')}<a class="small" href="#" onclick="S.tab='rules';renderMain();return false">詳見劑量規則</a></div>`:''}</div>
+    <div class="right"><b>${esc(m.dose)}</b> ${esc(m.freq)}<br><span class="tag ${cls}">${lab}</span>${extra}${mv?`<div class="mvbtns" style="margin-top:4px;white-space:nowrap"><button class="small ghost" data-mvup="${esc(medOK(m))}" data-cls="${m.cls}" ${mv.first?'disabled':''} title="上移">▲</button> <button class="small ghost" data-mvdn="${esc(medOK(m))}" data-cls="${m.cls}" ${mv.last?'disabled':''} title="下移">▼</button></div>`:''}</div></div>`;
 }
 function renderMeds(p,ro){
   const list=p.medList||[];
@@ -3051,7 +3055,7 @@ function renderMeds(p,ro){
   const groups=[['drip','輸注'],['pn','靜脈營養（PN）'],['fluid','輸液／稀釋液'],['abx','抗生素'],['reg','常規用藥'],['prn','PRN'],['once','單次'],['exp','已到期']];
   h+=`<div class="card"><h3>目前用藥${hasOrd?' <span class="small mute">（由醫囑起迄中仍使用中的藥品推得）</span>':''}</h3>`;
   const canMv=S.editMode&&!S.archive&&!ro;
-  if(canMv&&(p.medOrder||[]).length)h+=`<div class="row small" style="margin:-4px 0 6px"><span class="mute">已手動排序（同類別內）。</span><button class="small ghost" id="btnMedOrderReset">恢復預設順序</button></div>`;
+  if(canMv&&(p.medOrder||[]).length)h+=`<div class="row small" style="margin:-4px 0 6px"><span class="mute">已手動排序（同類別內，拖曳 ⠿ 調整）。</span><button class="small ghost" id="btnMedOrderReset">恢復預設順序</button></div>`;
   groups.forEach(([k,t])=>{const g=medSortGroup(p,list.filter(m=>m.cls===k));if(!g.length)return;
     h+=`<div class="secT">${t}（${g.length}）</div>`+g.map((m,i)=>medRow(m,p,canMv&&g.length>1?{first:i===0,last:i===g.length-1}:null)).join('');});
   h+='</div>';
@@ -3131,6 +3135,15 @@ function bindMeds(p,ro){
   document.querySelectorAll('[data-apttctl]').forEach(el=>el.onchange=()=>{S.data.settings=S.data.settings||{};S.data.settings.apttCtl=el.value;markDirty();renderMain();});
   if($('btnRepaste'))$('btnRepaste').onclick=()=>openPaste(p.id);
   document.querySelectorAll('[data-mvup],[data-mvdn]').forEach(b=>b.onclick=()=>{medMove(p,b.dataset.mvup||b.dataset.mvdn,b.dataset.cls,b.dataset.mvup?-1:1);markDirty();const y=window.scrollY;renderMain();try{window.scrollTo(0,y);}catch(e){}});
+  let dragK=null,dragC=null;
+  document.querySelectorAll('.medrow[data-dk]').forEach(r=>{
+    r.addEventListener('dragstart',e=>{dragK=r.dataset.dk;dragC=r.dataset.dcls;r.classList.add('dragging');try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',dragK);}catch(x){}});
+    r.addEventListener('dragend',()=>{r.classList.remove('dragging');document.querySelectorAll('.medrow.dropA,.medrow.dropB').forEach(x=>x.classList.remove('dropA','dropB'));});
+    r.addEventListener('dragover',e=>{if(!dragK||r.dataset.dcls!==dragC||r.dataset.dk===dragK)return;e.preventDefault();const b=r.getBoundingClientRect(),after=e.clientY>b.top+b.height/2;r.classList.toggle('dropA',after);r.classList.toggle('dropB',!after);});
+    r.addEventListener('dragleave',()=>r.classList.remove('dropA','dropB'));
+    r.addEventListener('drop',e=>{if(!dragK||r.dataset.dcls!==dragC)return;e.preventDefault();const b=r.getBoundingClientRect(),after=e.clientY>b.top+b.height/2;
+      if(medMoveTo(p,dragK,dragC,r.dataset.dk,after)){markDirty();const y=window.scrollY;renderMain();try{window.scrollTo(0,y);}catch(x){}}dragK=null;});
+  });
   if($('btnMedOrderReset'))$('btnMedOrderReset').onclick=()=>{delete p.medOrder;markDirty();renderMain();toast('已恢復預設順序');};
   if($('btnCopySoapMeds'))$('btnCopySoapMeds').onclick=async()=>{toast(await copyText(medsSoapText(p))?'已複製用藥清單':'複製失敗');};
   if($('startDet'))$('startDet').addEventListener('toggle',e=>{S.startOpen=e.target.open;});
