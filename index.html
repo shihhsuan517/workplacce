@@ -450,7 +450,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-04b';
+const APP_VER='2026-12-04c';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -5642,6 +5642,37 @@ function preHRCard(p){
     <div class="small mute" style="margin-top:6px">參考值：${ALONZO_CITE}（GA 23–34 週早產兒、NICU 床邊監視器資料；原文表格只公布 5th 與 95th，故只標這兩條）。色帶＝該 GA 每個 PMA 週的 5th–95th；實心點＝落在範圍內，空心點＝範圍外。滑鼠移到色帶或點上看數值。PMA ≥ 37 週後改用下方 Fleming 2011。</div></div>`;
 }
 function renderVSTab(p,ro){const c=vsCard(p,ro);if(!c)return insGlyCard(p)||'<div class="todo">尚無生命徵象。用「一鍵貼上」貼上護理記錄後顯示。</div>';return vsChart(p)+insGlyCard(p)+vsRefCard(p)+c;}
+/* ===== 利尿劑劑量趨勢（依醫囑起迄推算每日劑量；I/O 日＝07:00 至隔日 07:00） ===== */
+function diuMgPer(name,unit){const t=String(name||'');const m=t.match(/([\d.]+)\s*mg(?:\s*\/\s*([\d.]+)\s*mL)?/i);if(!m)return null;const mg=+m[1],ml=m[2]?+m[2]:null;
+  if(/^(ML|CC)$/i.test(unit||''))return ml?mg/ml:null;return mg;}
+function diuTrend(p,D){const R=ordersOf(p);if(!R)return null;const gs=R.groups.filter(g=>IO_DIU.test(g.label+' '+g.name));if(!gs.length)return null;
+  const days=D.map(x=>x.day),now=new Date();const cols=[];
+  gs.forEach(g=>g.eps.forEach(e=>{const rt=String(e.route||'').toUpperCase().replace(/^IVD$|^IVP$|^IVA$/,'IV');const lab=MT.drugLabel(g.name)+(rt?' '+rt:'');let c=cols.find(c=>c.lab===lab);if(!c)cols.push(c={lab,eps:[],drip:g.isDrip});c.eps.push(e);}));
+  const rows=days.map(day=>{const ws=new Date(day+'T07:00:00'),we=new Date(ws.getTime()+864e5);
+    const cells=cols.map(c=>{let mg=0,known=true,n=0,prn=false,cont=false,txt=[];
+      c.eps.forEach(e=>{const st=e.start?new Date(e.start):e.stop?new Date(e.stop):null;if(!st)return;const en=e.status==='open'?new Date(Math.max(+we,+now)):new Date(e.stop||e.start);
+        if(e.status!=='once'&&e.status!=='open'&&e.stop&&(new Date(e.stop)-st)<36e5&&!/^(ONCE|STAT|ST)$/i.test(e.freq||'')){if(st>=ws&&st<we)txt.push(`${MT.fmt(st).slice(-5)} 開立後 ${Math.round((new Date(e.stop)-st)/6e4)} 分鐘即停止，不計`);return;}
+        const per=diuMgPer(e.name,e.unit),dose=per!=null?per*(+e.qty||1):null,f=String(e.freq||'').toUpperCase();
+        if(/^(ONCE|STAT|ST)$/.test(f)||e.status==='once'){if(st>=ws&&st<we){n++;if(dose!=null)mg+=dose;else known=false;txt.push(`${MT.fmt(st).slice(-5)} ${fmtN(dose??0)} mg once`);}return;}
+        const a=Math.max(+st,+ws),b=Math.min(+en,+we);if(b<=a)return;
+        if(f==='PRN'){prn=true;txt.push(`PRN ${dose!=null?fmtN(dose)+' mg':''}`);return;}
+        if(/IRRE|CONT/.test(f)||c.drip){cont=true;txt.push('持續輸注');return;}
+        const h=freqH(f);if(!h){known=false;txt.push(f);return;}const H=h*36e5,i0=Math.max(0,Math.ceil((a-+st)/H-1e-9));let k=0;for(let t=+st+i0*H;t<b;t+=H)if(t>=a)k++;if(!k)return;n+=k;if(dose!=null)mg+=dose*k;else known=false;txt.push(`${fmtN(dose??0)} mg ${f}${k*h<24?`（本日 ${k} 次）`:''}`);});
+      return {mg:n?mg:null,known,n,prn,cont,txt};});
+    return {day,cells};});
+  return {cols,rows};}
+function diuTrendCard(p,D,w){if(!D||!D.length)return '';const T=diuTrend(p,D);if(!T)return '';
+  const rows=[...T.rows].reverse().filter(r=>r.cells.some(c=>c.n||c.prn||c.cont)).slice(0,14);if(!rows.length)return '';
+  const byDay={};D.forEach(x=>byDay[x.day]=x);const mx=T.cols.map((c,i)=>Math.max(1,...T.rows.map(r=>r.cells[i].mg||0)));
+  const bar=(v,m)=>v?`<div style="height:4px;background:var(--warn);opacity:.55;border-radius:2px;width:${Math.max(6,Math.round(v/m*70))}px;margin-top:2px"></div>`:'';
+  return `<div class="card"><h3>利尿劑劑量趨勢 <span class="small mute">依醫囑起迄推算・I/O 日 07:00–07:00・只列數字</span></h3>
+  <div class="tblwrap"><table class="tbl"><thead><tr><th>日期</th>${T.cols.map(c=>`<th>${esc(c.lab)}<div class="small mute">mg/日</div></th>`).join('')}<th>尿量 mL/kg/h</th><th>平衡 mL</th><th>護理記錄給藥</th></tr></thead><tbody>
+  ${rows.map(r=>{const x=byDay[r.day]||{};return `<tr><td class="num"><b>${ioMD(r.day)}</b>${ioHD(p,r.day)?`<div class="small mute">${ioHD(p,r.day)}</div>`:''}</td>
+    ${r.cells.map((c,i)=>`<td class="num">${c.mg!=null?`<b>${fmtN(+c.mg.toFixed(1))}</b>${c.known?'':'<span class="small under">＋?</span>'}${bar(c.mg,mx[i])}`:c.n?'<span class="under">劑量不明</span>':''}${c.prn?'<div class="small mute">PRN</div>':''}${c.cont?'<div class="small mute">持續輸注</div>':''}${c.txt.length?`<div class="small mute" style="white-space:nowrap">${esc(c.txt.join('；'))}</div>`:''}</td>`).join('')}
+    <td class="num">${x.uokh!=null?x.uokh.toFixed(2):'—'}</td><td class="num">${x.bal!=null?ioSign(x.bal):'—'}</td>
+    <td class="small">${(x.diu||[]).map(e=>`${e.t.slice(11)} ${esc(e.text)}`).join('<br>')||'—'}</td></tr>`;}).join('')}
+  </tbody></table></div>
+  <div class="small mute" style="margin-top:4px">每日劑量＝品名規格 mg × 數量 × 當日應給次數（第一劑在開立時間，之後依頻次間隔推算，落在當日 07:00–07:00 者計入；使用中的醫囑算到當日結束）；單次醫囑算當日 1 次；開立後 1 小時內即停止或修改的醫囑不計。PRN 與持續輸注無法由醫囑推算總量，只標示；實際給藥時間見「護理記錄給藥」欄。不同藥物、不同途徑分欄，不做等效換算。</div></div>`;}
 function renderIO(p,ro){
   const D=ioDays(p),w=ioWt(p),o=ioStore(p),peds=p.template==='peds',U6=ioUO6(p);
   let h=ro?'':`<div class="card"><h3>貼上護理記錄／I/O 明細</h3>
@@ -5662,7 +5693,7 @@ function renderIO(p,ro){
     ${kv(`累積平衡（${ioMD(D[0].day)} 起）`,`<b>${ioSign(last.cum)}</b> mL${fo!=null?`・FO% <b>${fo.toFixed(1)}</b>%`:''}`)}
     </div>${fo!=null?'<div class="small mute" style="margin-top:4px">FO% =（累積攝入 − 累積排出, L）÷ 計算體重 kg × 100。</div>':''}
     ${D.some(x=>x.iwl!=null)?'<div class="small mute" style="margin-top:4px">排出含 IWL（體表流失，估算值），與 HIS 差異量算法一致；表格另列不含 IWL 的平衡。</div>':'<div class="small mute" style="margin-top:4px">平衡依 HIS 小計（其他排出量可能含 IWL 估算值）。</div>'}</div>`;
-  h+=`<div class="card"><h3>I/O 趨勢</h3>${ioChart(p,D)}</div>`+wtCard(p,ro);
+  h+=`<div class="card"><h3>I/O 趨勢</h3>${ioChart(p,D)}</div>`+diuTrendCard(p,D,w)+wtCard(p,ro);
   h+=`<div class="card"><h3>每日／每班明細</h3><div class="tblwrap"><table class="tbl"><thead><tr><th>日期</th><th>班別</th><th>攝入</th><th>排出</th><th>平衡</th><th>尿量 mL</th><th>尿 mL/kg/h<div class="small mute">（24 h／班 8 h）</div></th><th>尿 mL/kg/h<div class="small mute">（6 h，需每小時明細）</div></th><th>利尿劑／管灌</th><th>來源</th></tr></thead><tbody>
     ${[...D].reverse().map(x=>`<tr style="background:var(--chip)"><td class="num"><b>${ioMD(x.day)}</b>${ioHD(p,x.day)?`<div class="small mute">${ioHD(p,x.day)}</div>`:''}</td><td><b>${x.T?'全天（24 小時小計）':x.full?'全天':'合計（只有'+ioShTxt(x)+'）'}</b>${x.full?'':`<div class="small under">${x.L.length}/3 班</div>`}${x.T?`<div class="small mute">${esc(x.T.at.slice(5).replace('-','/'))} 小計・${esc(x.T.why)}</div>${ro?'':`<button class="small" data-blk="${esc(x.T.key)}|shift" style="padding:0 6px">改為單班小計</button>`}`:''}${S.editMode&&!ro?` <button class="xdel" data-iodel="${x.day}">✕</button>`:''}</td>
       <td class="num"><b>${fmtN(x.in)}</b></td><td class="num"><b>${fmtN(x.out)}</b></td><td class="num"><b>${ioSign(x.bal)}</b>${x.iwl!=null?`<div class="small mute">不含 IWL ${ioSign(x.bal+x.iwl)}</div>`:''}<div class="small mute">累積 ${ioSign(x.cum)}</div></td>
