@@ -308,6 +308,7 @@ tr.old td{opacity:.5;text-decoration:line-through}
         <button id="btnMTools" class="ghost small">☰ 搜尋、篩選與其他功能</button>
         <button id="btnAddPt" class="mtool">＋ 手動新增病患</button>
         <button id="btnExportSum" class="mtool">⇩ 匯出去識別摘要</button>
+        <button id="btnPerfInfo" class="mtool ghost small">📊 工作檔大小與效能</button>
         <input id="ptSearch" class="mtool" placeholder="搜尋床號、代號、姓名…">
         <label class="small mute mtool" style="display:flex;gap:6px;align-items:center">
           <input type="checkbox" id="chkHide" style="width:auto"> 遮蔽姓名與病歷號
@@ -352,6 +353,9 @@ async function deriveKey(pw,salt,iter){
 }
 async function newKeyMaterial(pw){const salt=crypto.getRandomValues(new Uint8Array(16));return {salt,iter:ITER,key:await deriveKey(pw,salt,ITER)};}
 async function encryptObj(obj,km,kind){
+  const t0=performance.now();try{return await encryptObj0(obj,km,kind);}finally{S.perf=S.perf||{};S.perf.encMs=Math.round(performance.now()-t0);S.perf.encAt=new Date();}
+}
+async function encryptObj0(obj,km,kind){
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},km.key,TE.encode(JSON.stringify(obj))));
   return JSON.stringify({magic:'JCPW',v:1,kind,kdf:'PBKDF2-SHA256',iter:km.iter,salt:b64(km.salt),iv:b64(iv),data:b64(ct)});
@@ -446,7 +450,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-02b';
+const APP_VER='2026-12-04b';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -845,6 +849,15 @@ function renderList(){
   $('ptCount').textContent=`在院 ${S.data.patients.length} 位`;
   S._abxSig=ptAbxSig();
 }
+$('btnPerfInfo').onclick=()=>{if(!S.data)return;const kb=x=>Math.round(JSON.stringify(x||'').length/1024);
+  const rows=S.data.patients.map(p=>({p,tot:kb(p),ord:kb(p.orderSources),n:(p.orderSources||[]).length,lab:kb(p.labs),io:kb(p.io),oth:0})).sort((a,b)=>b.tot-a.tot);
+  const tot=kb(S.data),t0=performance.now();S.data.patients.forEach(p=>{ORD_CACHE.delete(p);ORD_PARSE.delete(p);ordersOf(p);});const parseMs=Math.round(performance.now()-t0);
+  const t1=performance.now();renderList();const listMs=Math.round(performance.now()-t1);const t2=performance.now();renderMain();const mainMs=Math.round(performance.now()-t2);
+  modal('工作檔大小與效能',`<div class="small">工作檔（未加密）<b>${(tot/1024).toFixed(2)} MB</b>，在院 ${S.data.patients.length} 位。<br>
+    上次存檔加密耗時：<b>${S.perf&&S.perf.encMs!=null?S.perf.encMs+' ms':'本次開啟後尚未存檔'}</b>；重新解析全部醫囑 ${parseMs} ms；病患清單 ${listMs} ms；目前分頁 ${mainMs} ms。</div>
+    <div class="tblwrap" style="margin-top:8px;max-height:50vh"><table class="tbl small"><thead><tr><th>床號</th><th>合計 KB</th><th>醫囑原文 KB（份數）</th><th>檢驗 KB</th><th>I/O KB</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td>${esc(r.p.bed||'')}</td><td class="num">${r.tot}</td><td class="num">${r.ord}（${r.n}）</td><td class="num">${r.lab}</td><td class="num">${r.io}</td></tr>`).join('')}</tbody></table></div>
+    <div class="small mute" style="margin-top:6px">只在本機計算，不會上傳。截圖或抄下數字給我即可判斷卡頓來源。</div>`,[{t:'關閉',v:0}]);};
 $('btnMTools').onclick=()=>{const a=document.querySelector('aside');a.classList.toggle('tools-open');$('btnMTools').textContent=a.classList.contains('tools-open')?'▴ 收起搜尋與功能':'☰ 搜尋、篩選與其他功能';};
 $('ptList').onclick=e=>{const it=e.target.closest('.bedcell,.pitem');if(!it)return;S.selId=it.dataset.id;S.archive=null;renderList();renderMain();};
 $('ptSearch').oninput=renderList;
@@ -2681,13 +2694,15 @@ const ymdOf=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 // 複方括號（如 Cefoperazone 2000mg+Sulbactam 2000mg）取成分名
 function comboOf(nm){const m=nm.match(/[（(]([^()（）]*\+[^()（）]*)[)）]/);if(!m)return '';const w=m[1].split('+').map(x=>(x.trim().match(/^[A-Za-z][A-Za-z\-]+/)||[''])[0]).filter(Boolean);return w.length>1?w.map(x=>x[0].toUpperCase()+x.slice(1).toLowerCase()).join('/'):'';}
 function isOrderSheet(t){return /列印時間/.test(t)&&/(藥品名稱|醫囑名稱)/.test(t);}
-const ORD_CACHE=new WeakMap();
+const ORD_CACHE=new WeakMap(),ORD_PARSE=new WeakMap();
 function ordersOf(p){
   const srcs=(p&&p.orderSources)||[];if(!srcs.length)return null;
   const sig=srcs.length+':'+srcs.reduce((a,x)=>a+x.text.length,0)+':'+ymd()+' '+hm()+':'+Object.keys(p.ordHide||{}).join(',');
   const old=ORD_CACHE.get(p);if(old&&old.sig===sig)return old;
-  const parsed=MT.parseAll(srcs.map(x=>x.text));
-  const eps=MT.buildEpisodes(parsed);
+  // 解析只依醫囑原文；原文沒變就沿用解析結果（療程與到期狀態仍每分鐘重算）
+  const tsig=srcs.length+':'+srcs.reduce((a,x)=>a+x.text.length+':'+x.text.slice(-40),'');let PC=ORD_PARSE.get(p);
+  if(!PC||PC.tsig!==tsig){PC={tsig,parsed:MT.parseAll(srcs.map(x=>x.text)),byKey:{}};PC.parsed.orders.forEach(o=>{const k=MT.drugKey(o.name);(PC.byKey[k]=PC.byKey[k]||[]).push(o);});ORD_PARSE.set(p,PC);}
+  const parsed=PC.parsed,eps=MT.buildEpisodes(parsed);
   const by={};eps.forEach(e=>(by[e.key]=by[e.key]||[]).push(e));
   const hid=p.ordHide||{};
   const groups=Object.entries(by).filter(([key])=>!hid[key]).map(([key,list])=>{
@@ -2696,7 +2711,7 @@ function ordersOf(p){
     let gen=MT.genericOf(nm)||comboOf(nm);
     const sys=list.filter(e=>!MT.isLocal(e));
     const course=MT.courseOf(cls&&sys.length?sys:list);
-    const lastOrd=parsed.orders.filter(o=>MT.drugKey(o.name)===key&&!o.dc).sort((a,b)=>b.t-a.t||b.seq-a.seq)[0];
+    const lastOrd=(PC.byKey[key]||[]).filter(o=>!o.dc).sort((a,b)=>b.t-a.t||b.seq-a.seq)[0];
     const base=MT.drugLabel(nm);
     const label=gen&&gen.toLowerCase().startsWith(base.toLowerCase())?gen:base+(gen?`（${gen}）`:'');
     return {key,label,name:nm,eps:list,course,abx:cls,
@@ -2729,7 +2744,9 @@ function parseOrderNotes(text){
   flush();return out;
 }
 const TITR=/infusion rate|keep\s*MAP|keep\s*SBP|titrat|maximum|minimum|max\s*[:：]|\+\/?-/i;
-function dripEvents(p){
+const DRIPEV_CACHE=new WeakMap();
+function dripEvents(p){const srcs=p.orderSources||[],sig=srcs.length+':'+srcs.reduce((a,x)=>a+x.text.length+':'+x.text.slice(-40),'');const c0=DRIPEV_CACHE.get(p);if(c0&&c0.sig===sig)return c0.ev;const ev=dripEvents0(p);DRIPEV_CACHE.set(p,{sig,ev});return ev;}
+function dripEvents0(p){
   const seen=new Set(),notes=[];
   (p.orderSources||[]).forEach(x=>parseOrderNotes(x.text).forEach(n=>{const k=+n.t+'|'+n.cat+'|'+n.text;if(!seen.has(k)){seen.add(k);notes.push(n);}}));
   notes.sort((a,b)=>a.t-b.t);
