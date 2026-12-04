@@ -450,7 +450,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-04c';
+const APP_VER='2026-12-04d';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -5041,7 +5041,7 @@ function isExamText(t){return /(檢查項目|檢查名稱|報告內容|檢查結
    原文不保存，只存解析後的數值（去識別）
    ===================================================================== */
 const IO_SH=['白班','小夜','大夜'];
-const IO_DIU=/furosemide|lasix|bumetanide|burinex|torsemide|hydrochlorothiazide|\bhctz\b|indapamide|metolazone|chlorthalidone|spironolactone|aldactone|acetazolamide|diamox|tolvaptan|samsca|mannitol/i;
+const IO_DIU=/furosemide|lasix|rasitol|bumetanide|burinex|torsemide|hydrochlorothiazide|\bhctz\b|chlorothiazide|thiazide|dichlotride|indapamide|natrilix|metolazone|zaroxolyn|chlorthalidone|hygroton|spironolactone|aldactone|aldactide|eplerenone|inspra|amiloride|moduretic|triamterene|acetazolamide|diamox|tolvaptan|samsca|mannitol/i;
 const ioT=s=>new Date(String(s).replace(' ','T'));
 const ioLocal=d=>`${ymdOf(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 function ioStore(p){if(!p.io||typeof p.io!=='object')p.io={};const o=p.io;o.shifts=o.shifts||{};o.items=o.items||{};o.wts=o.wts||[];o.ev=o.ev||[];return o;}
@@ -5643,9 +5643,20 @@ function preHRCard(p){
 }
 function renderVSTab(p,ro){const c=vsCard(p,ro);if(!c)return insGlyCard(p)||'<div class="todo">尚無生命徵象。用「一鍵貼上」貼上護理記錄後顯示。</div>';return vsChart(p)+insGlyCard(p)+vsRefCard(p)+c;}
 /* ===== 利尿劑劑量趨勢（依醫囑起迄推算每日劑量；I/O 日＝07:00 至隔日 07:00） ===== */
-function diuMgPer(name,unit){const t=String(name||'');const m=t.match(/([\d.]+)\s*mg(?:\s*\/\s*([\d.]+)\s*mL)?/i);if(!m)return null;const mg=+m[1],ml=m[2]?+m[2]:null;
+const DIU_GEN=/(furosemide|bumetanide|torsemide|hydrochlorothiazide|chlorothiazide|indapamide|metolazone|chlorthalidone|spironolactone|eplerenone|amiloride|triamterene|acetazolamide|tolvaptan)\s*([\d.]+)\s*mg/i;
+function diuMgPer(name,unit){const t=String(name||'');const cg=t.match(DIU_GEN);if(cg&&/\+|\//.test(t.replace(/mg\s*\/\s*(tab|cap|amp|vial|mL|bot)/ig,'')))return +cg[2];
+  if(/\d\s*\/\s*[\d.]+\s*mg/.test(t)&&!/mg\s*\/\s*[\d.]+\s*mL/i.test(t))return null;
+  const m=t.match(/([\d.]+)\s*mg(?:\s*\/\s*([\d.]+)\s*mL)?/i);if(!m)return null;const mg=+m[1],ml=m[2]?+m[2]:null;
   if(/^(ML|CC)$/i.test(unit||''))return ml?mg/ml:null;return mg;}
-function diuTrend(p,D){const R=ordersOf(p);if(!R)return null;const gs=R.groups.filter(g=>IO_DIU.test(g.label+' '+g.name));if(!gs.length)return null;
+function diuTrendList(p,D){const L=(p.medList||[]).filter(m=>!m.expired&&IO_DIU.test([m.name,m.generic,m.display].join(' ')));if(!L.length)return null;const today=ioDayOf(new Date());
+  const cols=L.map(m=>{const rt=String(m.route||'').toUpperCase().replace(/^IVD$|^IVP$|^IVA$/,'IV');const lg=p.medLog&&p.medLog[m.key];return {lab:(m.display||m.name)+(rt?' '+rt:''),m,from:(lg&&(lg.start||lg.first))||(p.medPasteAt||'').slice(0,10)};});
+  const rows=D.map(x=>({day:x.day,cells:cols.map(c=>{const m=c.m,f=String(m.freq||'').toUpperCase(),dm=String(m.dose||'').match(/^([\d.]+)\s*mg$/i),dose=dm?+dm[1]:null;
+    if(!c.from||x.day<c.from||x.day>today)return {mg:null,known:true,n:0,txt:[]};
+    if(f==='PRN')return {mg:null,known:true,n:0,prn:true,txt:[`PRN ${m.dose||''}`]};if(m.isDrip)return {mg:null,known:true,n:0,cont:true,txt:['持續輸注']};
+    if(/^(ONCE|STAT|ST)$/.test(f))return {mg:null,known:true,n:0,txt:[]};
+    const h=freqH(f);if(!h)return {mg:null,known:false,n:1,txt:[f]};const k=Math.max(1,Math.round(24/h));return {mg:dose!=null?dose*k:null,known:dose!=null,n:k,txt:[`${m.dose} ${f}`]};})}));
+  return {cols,rows,fromList:true};}
+function diuTrend(p,D){const R=ordersOf(p);if(!R)return diuTrendList(p,D);const gs=R.groups.filter(g=>IO_DIU.test(g.label+' '+g.name));if(!gs.length)return null;
   const days=D.map(x=>x.day),now=new Date();const cols=[];
   gs.forEach(g=>g.eps.forEach(e=>{const rt=String(e.route||'').toUpperCase().replace(/^IVD$|^IVP$|^IVA$/,'IV');const lab=MT.drugLabel(g.name)+(rt?' '+rt:'');let c=cols.find(c=>c.lab===lab);if(!c)cols.push(c={lab,eps:[],drip:g.isDrip});c.eps.push(e);}));
   const rows=days.map(day=>{const ws=new Date(day+'T07:00:00'),we=new Date(ws.getTime()+864e5);
@@ -5665,7 +5676,7 @@ function diuTrendCard(p,D,w){if(!D||!D.length)return '';const T=diuTrend(p,D);if
   const rows=[...T.rows].reverse().filter(r=>r.cells.some(c=>c.n||c.prn||c.cont)).slice(0,14);if(!rows.length)return '';
   const byDay={};D.forEach(x=>byDay[x.day]=x);const mx=T.cols.map((c,i)=>Math.max(1,...T.rows.map(r=>r.cells[i].mg||0)));
   const bar=(v,m)=>v?`<div style="height:4px;background:var(--warn);opacity:.55;border-radius:2px;width:${Math.max(6,Math.round(v/m*70))}px;margin-top:2px"></div>`:'';
-  return `<div class="card"><h3>利尿劑劑量趨勢 <span class="small mute">依醫囑起迄推算・I/O 日 07:00–07:00・只列數字</span></h3>
+  return `<div class="card"><h3>利尿劑劑量趨勢 <span class="small mute">${T.fromList?'依目前用藥清單（沒有醫囑列印紀錄，無法得知中途調整；自首次出現於清單的日期起）':'依醫囑起迄推算'}・I/O 日 07:00–07:00・只列數字</span></h3>
   <div class="tblwrap"><table class="tbl"><thead><tr><th>日期</th>${T.cols.map(c=>`<th>${esc(c.lab)}<div class="small mute">mg/日</div></th>`).join('')}<th>尿量 mL/kg/h</th><th>平衡 mL</th><th>護理記錄給藥</th></tr></thead><tbody>
   ${rows.map(r=>{const x=byDay[r.day]||{};return `<tr><td class="num"><b>${ioMD(r.day)}</b>${ioHD(p,r.day)?`<div class="small mute">${ioHD(p,r.day)}</div>`:''}</td>
     ${r.cells.map((c,i)=>`<td class="num">${c.mg!=null?`<b>${fmtN(+c.mg.toFixed(1))}</b>${c.known?'':'<span class="small under">＋?</span>'}${bar(c.mg,mx[i])}`:c.n?'<span class="under">劑量不明</span>':''}${c.prn?'<div class="small mute">PRN</div>':''}${c.cont?'<div class="small mute">持續輸注</div>':''}${c.txt.length?`<div class="small mute" style="white-space:nowrap">${esc(c.txt.join('；'))}</div>`:''}</td>`).join('')}
