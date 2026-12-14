@@ -450,7 +450,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-14b';
+const APP_VER='2026-12-14c';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -868,7 +868,7 @@ $('btnAddPt').onclick=()=>{
 };
 
 const TPL={adult:'成人一般',peds:'兒科',ami:'AMI',hf:'HF'};
-const TABS=[['overview','總覽'],['basic','基本資料'],['lines','管路'],['meds','用藥'],['drip','輸注速算'],['tpn','TPN／營養'],['vs','生命徵象／血糖'],['vax','疫苗'],['io','I/O'],['lab','檢驗'],['micro','抗微生物圖譜'],['exam','檢查報告'],['consult','會診'],['rt','呼吸治療'],['soap','SOAP'],['rules','劑量規則'],['ai','AI 判讀']];
+const TABS=[['overview','總覽'],['basic','基本資料'],['lines','管路'],['meds','用藥'],['drip','輸注速算'],['tpn','TPN／營養'],['vs','生命徵象／血糖'],['vax','疫苗'],['chemo','化療'],['io','I/O'],['lab','檢驗'],['micro','抗微生物圖譜'],['exam','檢查報告'],['consult','會診'],['rt','呼吸治療'],['soap','SOAP'],['rules','劑量規則'],['ai','AI 判讀']];
 
 function curPatient(){return S.archive?S.archive.patient:S.data.patients.find(p=>p.id===S.selId)||null;}
 
@@ -891,7 +891,7 @@ function renderMain(){
     ${p.wt?' · '+esc(p.wt)+' kg':''}${bwMeta(p)?' · '+bwMeta(p):''} · ${TPL[p.template]} 範本</div></div>
     <span style="flex:1"></span>${ro?'':ptNavHTML(p)}${ro?'':`<button id="btnEditMode" class="${S.editMode?'danger':''}">${S.editMode?'完成刪除':'✏️ 刪除模式'}</button><button id="btnDischarge">移到舊病患</button>${S.editMode?'<button id="btnDelPt" class="danger">刪除病患</button>':''}`}</div>
     ${S.editMode&&!ro?'<div class="banner">刪除模式：點各分頁的 ✕ 刪除單筆資料。誤刪可以按右上角「復原」。</div>':''}`;
-  h+=`<div class="tabs">${TABS.filter(([k])=>(k!=='tpn'||hasTPN(p)||hasFeed(p)||S.tab==='tpn'||(p.template==='peds'&&hasIO(p)&&wtSeries(p).length>0))&&(k!=='vax'||p.template==='peds'||(p.vax||[]).length||S.tab==='vax')).map(([k,t])=>`<button class="tab ${S.tab===k?'on':''}" data-tab="${k}">${t}</button>`).join('')}</div>`;
+  h+=`<div class="tabs">${TABS.filter(([k])=>(k!=='tpn'||hasTPN(p)||hasFeed(p)||S.tab==='tpn'||(p.template==='peds'&&hasIO(p)&&wtSeries(p).length>0))&&(k!=='vax'||p.template==='peds'||(p.vax||[]).length||S.tab==='vax')&&(k!=='chemo'||(p.chemo&&p.chemo.rows&&p.chemo.rows.length)||S.tab==='chemo')).map(([k,t])=>`<button class="tab ${S.tab===k?'on':''}" data-tab="${k}">${t}</button>`).join('')}</div>`;
   h+=`<div id="tabBody">${renderIssueBar(p,S.tab,ro)}${renderTab(p,ro)}</div>`;
   m.innerHTML=h;
   if(!ro&&S._abxSig!==undefined&&ptAbxSig()!==S._abxSig)renderList();
@@ -919,6 +919,7 @@ function renderMain(){
   if(S.tab==='rules')bindRules(p,ro);
   if(S.tab==='lines')bindLines(p,ro);
   if(S.tab==='vax')bindVax(p,ro);
+  if(S.tab==='chemo')bindChemo(p,ro);
   if(S.tab==='tpn')bindTPN(p,ro);
   if(S.tab==='io')bindIO(p,ro);
   if(S.tab==='vs'&&$('btnVSCopy'))$('btnVSCopy').onclick=()=>copyMsg(vsSoapTxt(p),'已複製 Vital sign');
@@ -1032,6 +1033,7 @@ function renderTab(p,ro){
   if(S.tab==='rules')return renderRules(p,ro);
   if(S.tab==='lines')return renderLines(p,ro);
   if(S.tab==='vax')return renderVax(p,ro);
+  if(S.tab==='chemo')return renderChemo(p,ro);
   if(S.tab==='tpn')return renderTPN(p,ro);
   if(S.tab==='io')return renderIO(p,ro);
   if(S.tab==='vs')return renderVSTab(p,ro);
@@ -2611,7 +2613,7 @@ function previewDuty(txt){const A=dutyAssess(txt);
     p.dx=A;p.dxSrc=`ICU Duty Note ${dt[0]?dt[1]+'/'+dt[2]+'/'+dt[3]+' '+dt[4]:''}`.trim();p.updatedAt=new Date().toISOString();
     closePaste();S.archive=null;S.selId=p.id;S.tab='basic';markDirty();renderList();renderMain();toast('已更新診斷／病況簡述（可按 ↶ 復原）');};}
 function pasteKind(t){if(!t||!t.trim())return '';
-  const K=[[isDutyNote,'ICU Duty Note（只取 Assessment）'],[isCloudMed,'雲端藥歷'],[isOrderSheet,'醫囑列印紀錄'],[isLabReport,'檢驗報告'],[isVaxRec,'疫苗接種紀錄'],[isMicro,'培養／抗微生物圖譜'],[isLineRecord,'管路紀錄'],[isIOSummary,'攝入排出（班別摘要）'],[isNurseRecord,'護理記錄'],[isIOHourly,'I/O 明細'],[isRTRecord,'呼吸治療紀錄'],[isProgress,'病程紀錄'],[isAdmission,'入院紀錄'],[isConsultText,'會診'],[isExamText,'檢查報告']];
+  const K=[[isDutyNote,'ICU Duty Note（只取 Assessment）'],[isCloudMed,'雲端藥歷'],[isOrderSheet,'醫囑列印紀錄'],[isLabReport,'檢驗報告'],[isVaxRec,'疫苗接種紀錄'],[isChemoRec,'化療給藥流程'],[isMicro,'培養／抗微生物圖譜'],[isLineRecord,'管路紀錄'],[isIOSummary,'攝入排出（班別摘要）'],[isNurseRecord,'護理記錄'],[isIOHourly,'I/O 明細'],[isRTRecord,'呼吸治療紀錄'],[isProgress,'病程紀錄'],[isAdmission,'入院紀錄'],[isConsultText,'會診'],[isExamText,'檢查報告']];
   for(const [f,l] of K){try{if(f(t))return l;}catch(e){}}return '病人資訊列／目前用藥';}
 let _pkT=null;
 function closePaste(){$('pasteOv').classList.add('hidden');$('pasteText').value='';$('pasteKind').innerHTML='';$('pastePreview').innerHTML='';lastParse=null;}
@@ -2666,6 +2668,7 @@ $('btnParsePaste').onclick=()=>{
   if(isOrderSheet($('pasteText').value)){previewOrders($('pasteText').value);return;}
   if(isLabReport($('pasteText').value)){previewLab($('pasteText').value);return;}
   if(isVaxRec($('pasteText').value)){previewVax($('pasteText').value);return;}
+  if(isChemoRec($('pasteText').value)){previewChemo($('pasteText').value);return;}
   if(isMicro($('pasteText').value)){previewMicro($('pasteText').value);return;}
   if(isLineRecord($('pasteText').value)){previewLines($('pasteText').value);return;}
   if(isIOSummary($('pasteText').value)){previewIOSum($('pasteText').value);return;}
@@ -6815,6 +6818,162 @@ function bindVax(p,ro){
   if($('btnVaxPaste'))$('btnVaxPaste').onclick=()=>openPaste(p.id);
   if($('btnVaxCopy'))$('btnVaxCopy').onclick=()=>copyMsg(vaxText(p),'已複製疫苗紀錄');
   document.querySelectorAll('[data-vaxdel]').forEach(b=>b.onclick=async()=>{const x=p.vax[+b.dataset.vaxdel];if(!x||!await ask('刪除疫苗紀錄',`刪除 ${x.date} ${x.code} 第 ${x.dose} 劑？`))return;snapshot(p,'刪除疫苗紀錄');p.vax.splice(+b.dataset.vaxdel,1);markDirty();renderMain();});
+}
+
+/* =====================================================================
+   化療藥歷（HIS 化療給藥流程表）
+   ===================================================================== */
+const CHEMO_RE=/cisplatin|carboplatin|oxaliplatin|nedaplatin|etoposide|paclitaxel|docetaxel|cabazitaxel|gemcitabine|fluorouracil|5-?fu\b|capecitabine|tegafur|cyclophosphamide|ifosfamide|doxorubicin|epirubicin|idarubicin|daunorubicin|mitomycin|mitoxantrone|irinotecan|topotecan|pemetrexed|vincristine|vinblastine|vinorelbine|eribulin|cytarabine|azacitidine|decitabine|methotrexate|bleomycin|dacarbazine|temozolomide|bendamustine|fludarabine|busulfan|melphalan|carmustine|trabectedin|bortezomib|carfilzomib|arsenic|pembrolizumab|nivolumab|atezolizumab|durvalumab|ipilimumab|tislelizumab|bevacizumab|ramucirumab|trastuzumab|pertuzumab|rituximab|obinutuzumab|cetuximab|panitumumab|daratumumab|blinatumomab/i;
+function isChemoRec(t){t=String(t||'');return /給藥流程/.test(t)&&/實際用量/.test(t)&&/mg\/m2/i.test(t);}
+function chemoNum(x){const n=parseFloat(String(x||'').replace(/,/g,''));return isNaN(n)?0:n;}
+function parseChemo(t){
+  const L=String(t||'').replace(/\r/g,'').split('\n');let H=null;const out=[];
+  const col=(c,names,def)=>{if(!H)return c[def];for(const n of names){const i=H.findIndex(h=>h.replace(/\s/g,'').toLowerCase()===n.toLowerCase());if(i>=0)return c[i];}return c[def];};
+  L.forEach(l=>{if(!l.trim())return;const c=l.split('\t');
+    if(/給藥日期/.test(l)&&/藥品名稱/.test(l)){H=c.map(x=>x.trim());return;}
+    const d=(col(c,['給藥日期'],1)||'').match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);if(!d||c.length<10)return;
+    const drug=(col(c,['藥品名稱'],6)||'').trim();if(!drug)return;
+    out.push({day:chemoNum(col(c,['Days'],0))||0,date:`${d[1]}-${pad(d[2])}-${pad(d[3])}`,seq:(col(c,['SEQO'],2)||'').trim(),
+      flow:(col(c,['給藥流程'],3)||'').replace(/\s+/g,' ').trim(),drug,dose:chemoNum(col(c,['單次劑量'],7)),qty:chemoNum(col(c,['實際用量'],9)),
+      m2:chemoNum(col(c,['mg/m2'],10)),kg:chemoNum(col(c,['mg/kg'],11)),soln:chemoNum(col(c,['Soln(c.c)','Soln'],12)),
+      route:(col(c,['途徑'],13)||'').trim(),status:(col(c,['狀態'],14)||'').trim(),self:/true/i.test(col(c,['自費'],5)||'')});});
+  return out;}
+function chemoKind(r){
+  if(r.m2>0||r.kg>0||CHEMO_RE.test(r.drug))return 'chemo';
+  if(/heparin\s*lock|flush/i.test(r.drug)||/irrigation|排氣|flush/i.test(r.flow))return 'flush';
+  if(r.soln>0||/nacl|n\/s|normal saline|dextrose|d5w|d10w|g\/w|mannitol|lactated|ringer|kcl|potassium chloride|magnesium sulfate|mgso4/i.test(r.drug))return 'fluid';
+  return 'support';}
+const chemoOff=r=>/取消|停|cancel|DC|未給/i.test(r.status||'');
+function chemoStore(p){if(!p.chemo)p.chemo={rows:[],cyc:{}};p.chemo.rows=p.chemo.rows||[];p.chemo.cyc=p.chemo.cyc||{};return p.chemo;}
+const chemoKey=r=>[r.date,r.seq,r.drug,r.qty,r.soln].join('|');
+function mergeChemo(p,L){const C=chemoStore(p);const have=new Set(C.rows.map(chemoKey));let add=0;
+  L.forEach(r=>{const k=chemoKey(r);if(!have.has(k)){have.add(k);C.rows.push(r);add++;}});
+  C.rows.sort((a,b)=>a.date.localeCompare(b.date)||(+a.seq||0)-(+b.seq||0));return add;}
+const cDays=(a,b)=>Math.round((Date.parse(b+'T00:00:00')-Date.parse(a+'T00:00:00'))/864e5);
+const cMD=d=>d.slice(5).replace('-','/');
+const cDrug=n=>{const w=String(n).replace(/\(.*$/,'').replace(/\binj\.?|\binj\b/ig,'').trim().split(/\s+/)[0]||n;return w.charAt(0).toUpperCase()+w.slice(1).toLowerCase();};
+const cDayTxt=d=>d.length>1&&d[d.length-1]-d[0]===d.length-1?`D${d[0]}–${d[d.length-1]}`:'D'+d.join(',');
+const cFix=x=>+(+x).toFixed(x>=100?0:x>=10?1:2);
+// 醫囑單 Cycle 區塊：身高／體重／體表面積／前次化療副作用
+function chemoSheetInfo(p){const out=[];
+  (p.orderSources||[]).forEach(s=>{let t=null,cur=null,inAE=false;
+    String(s.text||'').replace(/\r/g,'').split('\n').forEach(l=>{
+      const m=l.match(/列印時間[:：]\s*(\d{4})\/(\d{1,2})\/(\d{1,2})/);if(m){t=`${m[1]}-${pad(m[2])}-${pad(m[3])}`;inAE=false;return;}
+      const b=l.match(/體表面積\s*[:：]\s*([\d.]+)/);
+      if(b&&t){const h=l.match(/身高\s*[:：]\s*([\d.]+)/),w=l.match(/體重\s*[:：]\s*([\d.]+)/);cur={date:t,bsa:+b[1],ht:h?+h[1]:null,wt:w?+w[1]:null,ae:[]};
+        if(!out.some(x=>x.date===cur.date&&x.bsa===cur.bsa))out.push(cur);else cur=out.find(x=>x.date===cur.date&&x.bsa===cur.bsa);inAE=false;return;}
+      if(/前次化療副作用/.test(l)){inAE=true;return;}
+      if(inAE&&cur){const a=l.match(/^\s*([A-Za-z][A-Za-z\- \/]*?)\s*[:：]\s*Gr\.?\s*(\d)/i);if(a){if(!cur.ae.some(x=>x.n===a[1].trim()))cur.ae.push({n:a[1].trim(),g:+a[2]});return;}inAE=false;}
+    });});
+  return out.sort((a,b)=>a.date.localeCompare(b.date));}
+function chemoCycles(p){const C=chemoStore(p);const R=C.rows.filter(r=>!chemoOff(r));if(!R.length)return [];
+  const dates=[...new Set(R.map(r=>r.date))].sort();const cyc=[];let cur=null;
+  dates.forEach(d=>{if(!cur||cDays(cur.dates[cur.dates.length-1],d)>7){cur={d1:d,dates:[]};cyc.push(cur);}cur.dates.push(d);});
+  const sheets=chemoSheetInfo(p);let prevNo=0,prevSig=null,prevD1=null;
+  cyc.forEach(c=>{const rows=R.filter(r=>r.date>=c.d1&&r.date<=c.dates[c.dates.length-1]);c.rows=rows;
+    const man=C.cyc[c.d1]||{};c.no=man.no>0?+man.no:prevNo+1;c.noMan=man.no>0;prevNo=c.no;
+    c.gap=prevD1?cDays(prevD1,c.d1):null;prevD1=c.d1;
+    const by={};rows.filter(r=>chemoKind(r)==='chemo').forEach(r=>{const k=cDrug(r.drug);const x=by[k]=by[k]||{name:k,days:[],mg:0,m2:0,kg:0,m2set:new Set(),daily:new Set()};
+      const dn=r.day||cDays(c.d1,r.date)+1;if(!x.days.includes(dn))x.days.push(dn);x.mg+=r.qty;x.m2+=r.m2;x.kg+=r.kg;if(r.m2)x.m2set.add(r.m2);x.daily.add(r.qty);});
+    c.drugs=Object.values(by).sort((a,b)=>a.name.localeCompare(b.name));c.drugs.forEach(x=>{x.days.sort((a,b)=>a-b);x.dTxt=cDayTxt(x.days);});
+    const sig=c.drugs.map(x=>`${x.name}:${[...x.m2set].join('/')}:${x.days.join(',')}`).sort().join('+');c.changed=prevSig!=null&&sig!==prevSig;prevSig=sig;
+    // BSA：手動 > 醫囑單（離 D1 最近）
+    if(man.bsa>0){c.bsa=+man.bsa;c.bsaSrc='手動';}
+    else if(sheets.length){const s=sheets.slice().sort((a,b)=>Math.abs(cDays(a.date,c.d1))-Math.abs(cDays(b.date,c.d1)))[0];c.bsa=s.bsa;c.bsaSrc=`醫囑單 ${cMD(s.date)}`;c.bsaGap=cDays(s.date,c.d1);}
+    c.drugs.forEach(x=>{const m=[...x.m2set];x.m2each=m.length===1?m[0]:null;
+      x.dailyMg=x.daily.size===1?[...x.daily][0]:null;
+      if(c.bsa&&x.m2each){x.theo=x.m2each*c.bsa;x.pct=x.dailyMg!=null?x.dailyMg/x.theo*100:null;}
+      x.bsaBack=x.m2each&&x.dailyMg?x.dailyMg/x.m2each:null;});
+  });
+  return cyc;}
+function chemoLabVals(p,code,a,b){if(typeof hasLabs==='function'&&!hasLabs(p))return [];const out=[];
+  const A=a.replace(/-/g,'')+'0000',B=b.replace(/-/g,'')+'2359';
+  Object.values((p.labs&&p.labs.items)||{}).filter(it=>it.code===code&&(!it.sampleType||it.sampleType==='B')).forEach(it=>Object.entries(it.vals||{}).forEach(([sk,v])=>{if(sk>=A&&sk<=B){const n=labNum(v);if(!isNaN(n))out.push({sk,n});}}));
+  return out.sort((x,y)=>x.sk.localeCompare(y.sk));}
+const cAdd=(d,n)=>{const t=new Date(d+'T00:00:00');t.setDate(t.getDate()+n);return ymd(t);};
+const cSkD=(sk,d1)=>`${+sk.slice(4,6)}/${+sk.slice(6,8)}（D${cDays(d1,`${sk.slice(0,4)}-${sk.slice(4,6)}-${sk.slice(6,8)}`)+1}）`;
+function chemoLabs(p,c){
+  const pre=(code)=>{const v=chemoLabVals(p,code,cAdd(c.d1,-7),c.d1);return v.length?v[v.length-1]:null;};
+  const LAB=[['Cr','72-333'],['K','72-356'],['Mg','72-343'],['WBC','72A001'],['PLT','72I001']];
+  const ancOf=(a,b)=>{const W=chemoLabVals(p,'72A001',a,b),G=chemoLabVals(p,'72A015',a,b);return W.map(w=>{const g=G.find(x=>x.sk===w.sk);return g?{sk:w.sk,n:Math.round(w.n*g.n*10)}:null;}).filter(Boolean);};
+  const preRow=LAB.map(([n,code])=>{const v=pre(code);return v?`${n} ${v.n}<span class="mute">（${cSkD(v.sk,c.d1)}）</span>`:'';}).filter(Boolean);
+  const pa=ancOf(cAdd(c.d1,-7),c.d1);if(pa.length){const v=pa[pa.length-1];preRow.push(`ANC ${v.n}<span class="mute">（${cSkD(v.sk,c.d1)}）</span>`);}
+  const lo=cAdd(c.d1,6),hi=cAdd(c.d1,14);const minOf=V=>V.reduce((m,x)=>!m||x.n<m.n?x:m,null);
+  const nad=[['WBC',minOf(chemoLabVals(p,'72A001',lo,hi))],['ANC',minOf(ancOf(lo,hi))],['PLT',minOf(chemoLabVals(p,'72I001',lo,hi))]].filter(x=>x[1]).map(([n,v])=>`${n} ${v.n}<span class="mute">（${cSkD(v.sk,c.d1)}）</span>`);
+  const crs=chemoLabVals(p,'72-333',c.d1,hi);const crMax=crs.length?crs.reduce((m,x)=>x.n>m.n?x:m):null;
+  return {pre:preRow,nad,crMax};}
+function previewChemo(txt){
+  const L=parseChemo(txt);let def=pasteTarget||(S.selId&&!S.archive?S.selId:'new');
+  const opts=[['new','＋ 新增為新病患']].concat(sortedPatients().map(x=>[x.id,`加入：${x.bed||'（未填床號）'} ${x.code||''}`]));
+  const dates=[...new Set(L.map(r=>r.date))].sort();const ch=L.filter(r=>chemoKind(r)==='chemo');
+  $('pastePreview').innerHTML=`<div class="card" style="margin-top:12px"><div class="row"><b>加入到</b>
+    <select id="pasteTargetSel" style="width:auto;min-width:260px">${opts.map(([v,t])=>`<option value="${v}" ${v===def?'selected':''}>${esc(t)}</option>`).join('')}</select></div>
+    <div class="small mute" style="margin-top:6px">判斷為化療給藥流程表 ${L.length} 列（${dates.length?dates[0]+' 至 '+dates[dates.length-1]:''}），化療藥 ${ch.length} 列。表格沒有病歷號，請確認上方病人；重複貼上的列會略過。</div></div>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>日期</th><th>D</th><th>化療藥</th><th class="num">實際用量</th><th class="num">mg/m²</th></tr></thead><tbody>${ch.map(r=>`<tr><td>${esc(r.date)}</td><td>${r.day||''}</td><td><b>${esc(r.drug)}</b>${r.status?` <span class="small mute">${esc(r.status)}</span>`:''}</td><td class="num">${r.qty}</td><td class="num">${r.m2||''}</td></tr>`).join('')}</tbody></table></div>
+    <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="pri" id="btnDoImport" ${L.length?'':'disabled'}>確認加入</button></div>`;
+  $('btnDoImport').onclick=()=>{const tid=$('pasteTargetSel').value;let p=tid!=='new'?S.data.patients.find(x=>x.id===tid):null;const isNew=!p;
+    if(!p){p=newPatient();S.data.patients.push(p);}ensurePatient(p);snapshot(p,'加入化療紀錄');
+    const n=mergeChemo(p,L);p.updatedAt=new Date().toISOString();closePaste();S.archive=null;S.selId=p.id;S.tab='chemo';markDirty();renderList();renderMain();
+    toast(`${isNew?'已新增病患並':'已'}加入化療紀錄 ${n} 列${L.length-n?`（${L.length-n} 列重複略過）`:''}`);};
+}
+function renderChemo(p,ro){
+  const C=chemoStore(p),cyc=chemoCycles(p);
+  let h=`<div class="row" style="margin-bottom:10px">${ro?'':'<button class="pri" id="btnChemoPaste">📋 貼上化療給藥流程</button>'}<button id="btnChemoCopy" ${cyc.length?'':'disabled'}>複製化療摘要</button></div>`;
+  if(!cyc.length)return h+'<div class="todo">還沒有化療紀錄。把 HIS 化療給藥流程表（含表頭：Days、給藥日期、SEQO、給藥流程…）整段貼上即可，一次一個 cycle 也可以，重複的列會自動略過。</div>';
+  const names=[...new Set(cyc.flatMap(c=>c.drugs.map(x=>x.name)))].sort();
+  const pct=x=>x.pct!=null?`${Math.round(x.pct)}%`:'—';
+  h+=`<div class="card"><h3>療程總表 <span class="small mute">共 ${cyc.length} 個 cycle・只列化療藥・相隔超過 7 天切成新 cycle</span></h3>
+  <div class="tblwrap"><table class="tbl"><thead><tr><th>Cycle</th><th>D1</th><th class="num">間隔</th>${names.map(n=>`<th>${esc(n)}</th>`).join('')}<th>BSA</th>${names.map(n=>`<th class="num">${esc(n)}<br><span class="small mute">實際／理論</span></th>`).join('')}<th></th></tr></thead><tbody>
+  ${cyc.map(c=>`<tr><td style="white-space:nowrap">${ro?`C${c.no}`:`C<input type="number" min="1" step="1" value="${c.no}" data-cno="${c.d1}" style="width:52px;padding:2px 4px" title="自動依序編號，可手動改；之後的 cycle 會接著往下數">`}${c.noMan?'<span class="small mute"> 手動</span>':''}</td>
+    <td style="white-space:nowrap">${esc(c.d1)}${c.dates.length>1?`<span class="small mute"> ～${cMD(c.dates[c.dates.length-1])}</span>`:''}</td>
+    <td class="num">${c.gap!=null?c.gap+' 天':'—'}</td>
+    ${names.map(n=>{const x=c.drugs.find(y=>y.name===n);return `<td class="small" style="white-space:nowrap">${x?`${x.m2each?x.m2each+' mg/m² ':''}${x.dailyMg!=null?`${cFix(x.dailyMg)} mg`:''} ${x.dTxt}<br><span class="mute">共 ${cFix(x.mg)} mg${x.m2?`（${cFix(x.m2)} mg/m²）`:''}</span>`:'—'}</td>`;}).join('')}
+    <td class="small" style="white-space:nowrap">${ro?(c.bsa||'—'):`<input type="number" step="0.01" min="0.2" max="3" value="${C.cyc[c.d1]&&C.cyc[c.d1].bsa||''}" placeholder="${c.bsa||'—'}" data-cbsa="${c.d1}" style="width:62px;padding:2px 4px" title="空白＝用醫囑單上離 D1 最近的體表面積">`} m²<br><span class="mute">${c.bsaSrc?esc(c.bsaSrc)+(c.bsaGap?`（離 D1 ${Math.abs(c.bsaGap)} 天）`:''):'醫囑單無 BSA'}</span></td>
+    ${names.map(n=>{const x=c.drugs.find(y=>y.name===n);return `<td class="num small">${x?`${pct(x)}${x.theo?`<br><span class="mute">${cFix(x.dailyMg)}／${cFix(x.theo)} mg</span>`:''}`:''}</td>`;}).join('')}
+    <td class="small">${c.changed?'<span class="tag t-new">給法改變</span>':''}</td></tr>`).join('')}
+  <tr style="font-weight:700"><td colspan="3">累積</td>${names.map(n=>{const mg=cyc.reduce((a,c)=>a+((c.drugs.find(y=>y.name===n)||{}).mg||0),0),m2=cyc.reduce((a,c)=>a+((c.drugs.find(y=>y.name===n)||{}).m2||0),0);return `<td class="small">${cFix(mg)} mg${m2?`<br>${cFix(m2)} mg/m²`:''}</td>`;}).join('')}<td></td>${names.map(()=>'<td></td>').join('')}<td></td></tr>
+  </tbody></table></div>
+  <div class="small mute" style="margin-top:6px">實際／理論＝每日實際用量 ÷（mg/m² × BSA）。BSA 預設取醫囑單 Cycle 區塊上離 D1 最近的一筆，可在欄內手動輸入覆蓋。間隔＝與前一個 cycle D1 相差天數。</div></div>`;
+  // 各 cycle 明細
+  cyc.slice().reverse().forEach((c,ri)=>{
+    const lab=chemoLabs(p,c);
+    const dayRows=c.dates.map(d=>{const R=c.rows.filter(r=>r.date===d);const dn=(R[0]&&R[0].day)||cDays(c.d1,d)+1;
+      const ch=R.filter(r=>chemoKind(r)==='chemo'),sp=R.filter(r=>chemoKind(r)==='support'),fl=R.filter(r=>chemoKind(r)==='fluid'),fs=R.filter(r=>chemoKind(r)==='flush');
+      const vol=fl.reduce((a,r)=>a+(r.soln||r.qty),0),fvol=fs.reduce((a,r)=>a+(r.soln||0),0);
+      const mann=fl.filter(r=>/mannitol/i.test(r.drug)).reduce((a,r)=>a+(r.soln||r.qty),0);
+      return `<tr><td>D${dn}</td><td style="white-space:nowrap">${cMD(d)}</td>
+        <td>${ch.map(r=>`<b>${esc(cDrug(r.drug))}</b> ${cFix(r.qty)} mg${r.m2?` <span class="mute">(${r.m2} mg/m²${r.qty&&r.m2?`，回推 BSA ${(r.qty/r.m2).toFixed(2)}`:''})</span>`:''}${r.kg?` <span class="mute">(${r.kg} mg/kg)</span>`:''}${r.self?' <span class="tag">自費</span>':''}`).join('<br>')||'—'}</td>
+        <td class="small">${sp.map(r=>`${esc(r.drug.replace(/\s*\d.*$/,''))} ${cFix(r.qty)}${r.soln?' mL':' mg'} ${esc(r.route)}`).join('<br>')||'—'}</td>
+        <td class="num small">${vol?vol+' mL':'—'}${mann?`<br><span class="mute">含 Mannitol ${mann} mL</span>`:''}${fvol?`<br><span class="mute">另沖洗 ${fvol} mL</span>`:''}</td></tr>`;}).join('');
+    const flows=[...new Map(c.rows.filter(r=>chemoKind(r)!=='flush').map(r=>[r.flow,r])).keys()];
+    const body=`<div class="tblwrap"><table class="tbl"><thead><tr><th>D</th><th>日期</th><th>化療藥</th><th>前置／止吐</th><th class="num">輸液量</th></tr></thead><tbody>${dayRows}</tbody></table></div>
+      <div class="kv"><span class="k">D1 前 7 天內最近一筆</span><span class="small">${lab.pre.join('　')||'<span class="mute">平台內無此期間檢驗</span>'}</span></div>
+      <div class="kv"><span class="k">D7–D15 最低值</span><span class="small">${lab.nad.join('　')||'<span class="mute">平台內無此期間檢驗</span>'}</span></div>
+      <div class="kv"><span class="k">D1–D15 Cr 最高</span><span class="small">${lab.crMax?`${lab.crMax.n}<span class="mute">（${cSkD(lab.crMax.sk,c.d1)}）</span>`:'<span class="mute">—</span>'}</span></div>
+      <details style="margin-top:6px"><summary class="small" style="cursor:pointer">給藥流程原文（${flows.length} 項，不含沖洗）</summary><div class="small" style="margin-top:4px">${flows.map(f=>esc(f)).join('<br>')}</div></details>
+      ${S.editMode&&!ro?`<div style="margin-top:8px;text-align:right"><button class="xdel" data-cdel="${c.d1}">✕ 刪除這個 cycle 的紀錄</button></div>`:''}`;
+    const k='chemo-'+c.d1,open=(S.labUI.fold||{})[k]!=null?!!S.labUI.fold[k]:ri===0;
+    h+=`<details class="card dfold" data-fold="${k}" ${open?'open':''}><summary style="cursor:pointer"><b>C${c.no}</b>　${esc(c.d1)}　<span class="small mute">${c.drugs.map(x=>`${x.name} ${x.m2each?x.m2each+' mg/m²':cFix(x.mg)+' mg'} ${x.dTxt}`).join(' ＋ ')}</span>${c.changed?' <span class="tag t-new">給法改變</span>':''}</summary><div style="margin-top:8px">${body}</div></details>`;
+  });
+  const sh=chemoSheetInfo(p);
+  if(sh.length)h+=`<div class="card"><h3>醫囑單 Cycle 資料</h3>${sh.map(s=>`<div class="kv"><span class="k">${cMD(s.date)}</span><span class="small">BSA ${s.bsa} m²${s.ht?`・身高 ${s.ht}`:''}${s.wt?`・體重 ${s.wt}`:''}${s.ae.length?`<br><span class="mute">前次化療副作用：</span>${s.ae.map(a=>`${esc(a.n)} Gr.${a.g}`).join('、')}`:''}</span></div>`).join('')}</div>`;
+  return h;}
+function chemoText(p){const cyc=chemoCycles(p);if(!cyc.length)return '';const names=[...new Set(cyc.flatMap(c=>c.drugs.map(x=>x.name)))];
+  const lines=cyc.map(c=>`C${c.no} ${c.d1}${c.gap!=null?`（間隔 ${c.gap} 天）`:''}：`+c.drugs.map(x=>`${x.name} ${x.m2each?x.m2each+' mg/m² ':''}${x.dailyMg!=null?cFix(x.dailyMg)+' mg ':''}${x.dTxt}${x.pct!=null?`（${Math.round(x.pct)}%，BSA ${c.bsa}）`:''}`).join(' + ')+(c.changed?' [給法改變]':''));
+  const cum=names.map(n=>{const mg=cyc.reduce((a,c)=>a+((c.drugs.find(y=>y.name===n)||{}).mg||0),0),m2=cyc.reduce((a,c)=>a+((c.drugs.find(y=>y.name===n)||{}).m2||0),0);return `${n} ${cFix(mg)} mg${m2?`（${cFix(m2)} mg/m²）`:''}`;});
+  return `化療紀錄\n${lines.join('\n')}\n累積：${cum.join('、')}`;}
+function bindChemo(p,ro){
+  if($('btnChemoPaste'))$('btnChemoPaste').onclick=()=>openPaste(p.id);
+  if($('btnChemoCopy'))$('btnChemoCopy').onclick=()=>copyMsg(chemoText(p),'已複製化療摘要');
+  const C=chemoStore(p);
+  document.querySelectorAll('[data-cno]').forEach(el=>el.onchange=()=>{const d=el.dataset.cno,v=parseInt(el.value,10);snapshot(p,'修改 cycle 編號');C.cyc[d]=C.cyc[d]||{};
+    const auto=(()=>{const cyc=chemoCycles(Object.assign({},p,{chemo:{rows:C.rows,cyc:Object.assign({},C.cyc,{[d]:Object.assign({},C.cyc[d],{no:0})})}}));const c=cyc.find(x=>x.d1===d);return c?c.no:0;})();
+    if(v>0&&v!==auto)C.cyc[d].no=v;else delete C.cyc[d].no;p.updatedAt=new Date().toISOString();markDirty();renderMain();});
+  document.querySelectorAll('[data-cbsa]').forEach(el=>el.onchange=()=>{const d=el.dataset.cbsa,v=parseFloat(el.value);snapshot(p,'修改化療 BSA');C.cyc[d]=C.cyc[d]||{};
+    if(v>0.2&&v<3.5)C.cyc[d].bsa=v;else delete C.cyc[d].bsa;p.updatedAt=new Date().toISOString();markDirty();renderMain();});
+  document.querySelectorAll('[data-cdel]').forEach(b=>b.onclick=async()=>{const c=chemoCycles(p).find(x=>x.d1===b.dataset.cdel);if(!c||!await ask('刪除化療紀錄',`刪除 ${c.d1} 這個 cycle 的 ${c.rows.length} 列紀錄？`))return;
+    snapshot(p,'刪除化療紀錄');const ds=new Set(c.dates);C.rows=C.rows.filter(r=>!ds.has(r.date));delete C.cyc[c.d1];p.updatedAt=new Date().toISOString();markDirty();renderMain();});
+  document.querySelectorAll('details.dfold').forEach(d=>d.addEventListener('toggle',()=>{S.labUI.fold=S.labUI.fold||{};S.labUI.fold[d.dataset.fold]=d.open;}));
 }
 
 /* =====================================================================
