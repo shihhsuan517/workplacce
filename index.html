@@ -450,7 +450,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-14c';
+const APP_VER='2026-12-14d';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -6827,7 +6827,7 @@ const CHEMO_RE=/cisplatin|carboplatin|oxaliplatin|nedaplatin|etoposide|paclitaxe
 function isChemoRec(t){t=String(t||'');return /給藥流程/.test(t)&&/實際用量/.test(t)&&/mg\/m2/i.test(t);}
 function chemoNum(x){const n=parseFloat(String(x||'').replace(/,/g,''));return isNaN(n)?0:n;}
 function parseChemo(t){
-  const L=String(t||'').replace(/\r/g,'').split('\n');let H=null;const out=[];
+  const L=String(t||'').replace(/\r/g,'').replace(/\t?(Days\t給藥日期)/g,'\n$1').split('\n');let H=null;const out=[];
   const col=(c,names,def)=>{if(!H)return c[def];for(const n of names){const i=H.findIndex(h=>h.replace(/\s/g,'').toLowerCase()===n.toLowerCase());if(i>=0)return c[i];}return c[def];};
   L.forEach(l=>{if(!l.trim())return;const c=l.split('\t');
     if(/給藥日期/.test(l)&&/藥品名稱/.test(l)){H=c.map(x=>x.trim());return;}
@@ -6836,7 +6836,8 @@ function parseChemo(t){
     out.push({day:chemoNum(col(c,['Days'],0))||0,date:`${d[1]}-${pad(d[2])}-${pad(d[3])}`,seq:(col(c,['SEQO'],2)||'').trim(),
       flow:(col(c,['給藥流程'],3)||'').replace(/\s+/g,' ').trim(),drug,dose:chemoNum(col(c,['單次劑量'],7)),qty:chemoNum(col(c,['實際用量'],9)),
       m2:chemoNum(col(c,['mg/m2'],10)),kg:chemoNum(col(c,['mg/kg'],11)),soln:chemoNum(col(c,['Soln(c.c)','Soln'],12)),
-      route:(col(c,['途徑'],13)||'').trim(),status:(col(c,['狀態'],14)||'').trim(),self:/true/i.test(col(c,['自費'],5)||'')});});
+      route:(col(c,['途徑'],13)||'').trim(),status:(col(c,['狀態'],14)||'').trim(),self:/true/i.test(col(c,['自費'],5)||''),note:(col(c,['流程備註'],4)||'').replace(/\s+/g,' ').trim()});
+    const r=out[out.length-1],nm=r.note.match(/([\d.]+)\s*mg\s*\/\s*m2/i);if(nm&&r.m2>0)r.m2Note=+nm[1];});
   return out;}
 function chemoKind(r){
   if(r.m2>0||r.kg>0||CHEMO_RE.test(r.drug))return 'chemo';
@@ -6851,8 +6852,10 @@ function mergeChemo(p,L){const C=chemoStore(p);const have=new Set(C.rows.map(che
   C.rows.sort((a,b)=>a.date.localeCompare(b.date)||(+a.seq||0)-(+b.seq||0));return add;}
 const cDays=(a,b)=>Math.round((Date.parse(b+'T00:00:00')-Date.parse(a+'T00:00:00'))/864e5);
 const cMD=d=>d.slice(5).replace('-','/');
-const cDrug=n=>{const w=String(n).replace(/\(.*$/,'').replace(/\binj\.?|\binj\b/ig,'').trim().split(/\s+/)[0]||n;return w.charAt(0).toUpperCase()+w.slice(1).toLowerCase();};
+const cDrug=n=>{const W=[];for(const w of String(n).replace(/[（(].*$/,'').split(/\s+/)){if(!w)continue;if(/\d/.test(w)&&!/^5-?FU$/i.test(w)||/^(inj\.?|tab\.?|cap\.?|vial|amp|for|iv|ivf)$/i.test(w))break;W.push(w);if(W.length>=3)break;}
+  const t=W.length?W:[String(n).trim()];return t.map((w,i)=>/^5-?FU$/i.test(w)?'5-FU':/[A-Z].*[A-Z]/.test(w.slice(1))&&w.length<=4?w:(i?w.charAt(0).toUpperCase()+w.slice(1).toLowerCase():w.charAt(0).toUpperCase()+w.slice(1).toLowerCase())).join(' ');};
 const cDayTxt=d=>d.length>1&&d[d.length-1]-d[0]===d.length-1?`D${d[0]}–${d[d.length-1]}`:'D'+d.join(',');
+const cMode=r=>{const f=r.flow||'';const h=f.match(/(\d+)\s*hrs?\b/i);if(/infusor|continuous|\bCIV?\b/i.test(f)||(h&&+h[1]>=22))return ' CI';if(/\bbolus\b/i.test(f.replace(/post[^)]*bolus/ig,'')))return ' bolus';return '';};
 const cFix=x=>+(+x).toFixed(x>=100?0:x>=10?1:2);
 // 醫囑單 Cycle 區塊：身高／體重／體表面積／前次化療副作用
 function chemoSheetInfo(p){const out=[];
@@ -6873,17 +6876,18 @@ function chemoCycles(p){const C=chemoStore(p);const R=C.rows.filter(r=>!chemoOff
   cyc.forEach(c=>{const rows=R.filter(r=>r.date>=c.d1&&r.date<=c.dates[c.dates.length-1]);c.rows=rows;
     const man=C.cyc[c.d1]||{};c.no=man.no>0?+man.no:prevNo+1;c.noMan=man.no>0;prevNo=c.no;
     c.gap=prevD1?cDays(prevD1,c.d1):null;prevD1=c.d1;
-    const by={};rows.filter(r=>chemoKind(r)==='chemo').forEach(r=>{const k=cDrug(r.drug);const x=by[k]=by[k]||{name:k,days:[],mg:0,m2:0,kg:0,m2set:new Set(),daily:new Set()};
-      const dn=r.day||cDays(c.d1,r.date)+1;if(!x.days.includes(dn))x.days.push(dn);x.mg+=r.qty;x.m2+=r.m2;x.kg+=r.kg;if(r.m2)x.m2set.add(r.m2);x.daily.add(r.qty);});
+    const by={};rows.filter(r=>chemoKind(r)==='chemo').forEach(r=>{const k=cDrug(r.drug)+cMode(r);const x=by[k]=by[k]||{name:k,days:[],mg:0,m2:0,kg:0,m2set:new Set(),noteSet:new Set(),daily:new Set()};
+      const dn=r.day||cDays(c.d1,r.date)+1;if(!x.days.includes(dn))x.days.push(dn);x.mg+=r.qty;x.m2+=(r.m2Note||r.m2);x.kg+=r.kg;if(r.m2)x.m2set.add(r.m2);if(r.m2Note)x.noteSet.add(r.m2Note);x.daily.add(r.qty);});
     c.drugs=Object.values(by).sort((a,b)=>a.name.localeCompare(b.name));c.drugs.forEach(x=>{x.days.sort((a,b)=>a-b);x.dTxt=cDayTxt(x.days);});
     const sig=c.drugs.map(x=>`${x.name}:${[...x.m2set].join('/')}:${x.days.join(',')}`).sort().join('+');c.changed=prevSig!=null&&sig!==prevSig;prevSig=sig;
     // BSA：手動 > 醫囑單（離 D1 最近）
     if(man.bsa>0){c.bsa=+man.bsa;c.bsaSrc='手動';}
     else if(sheets.length){const s=sheets.slice().sort((a,b)=>Math.abs(cDays(a.date,c.d1))-Math.abs(cDays(b.date,c.d1)))[0];c.bsa=s.bsa;c.bsaSrc=`醫囑單 ${cMD(s.date)}`;c.bsaGap=cDays(s.date,c.d1);}
-    c.drugs.forEach(x=>{const m=[...x.m2set];x.m2each=m.length===1?m[0]:null;
+    else if(+p.ht>0&&+p.wt>0){c.bsa=+Math.sqrt(p.ht*p.wt/3600).toFixed(2);c.bsaSrc='基本資料身高體重（Mosteller）';}
+    c.drugs.forEach(x=>{const m=[...x.m2set],nt=[...x.noteSet];x.m2each=m.length===1?m[0]:null;x.m2note=nt.length===1?nt[0]:null;x.m2txt=x.m2each?(x.m2note&&x.m2note!==x.m2each?`${x.m2each}→${x.m2note}`:`${x.m2each}`):'';
       x.dailyMg=x.daily.size===1?[...x.daily][0]:null;
       if(c.bsa&&x.m2each){x.theo=x.m2each*c.bsa;x.pct=x.dailyMg!=null?x.dailyMg/x.theo*100:null;}
-      x.bsaBack=x.m2each&&x.dailyMg?x.dailyMg/x.m2each:null;});
+      x.bsaBack=x.m2each&&x.dailyMg?x.dailyMg/(x.m2note||x.m2each):null;});
   });
   return cyc;}
 function chemoLabVals(p,code,a,b){if(typeof hasLabs==='function'&&!hasLabs(p))return [];const out=[];
@@ -6922,18 +6926,17 @@ function renderChemo(p,ro){
   if(!cyc.length)return h+'<div class="todo">還沒有化療紀錄。把 HIS 化療給藥流程表（含表頭：Days、給藥日期、SEQO、給藥流程…）整段貼上即可，一次一個 cycle 也可以，重複的列會自動略過。</div>';
   const names=[...new Set(cyc.flatMap(c=>c.drugs.map(x=>x.name)))].sort();
   const pct=x=>x.pct!=null?`${Math.round(x.pct)}%`:'—';
-  h+=`<div class="card"><h3>療程總表 <span class="small mute">共 ${cyc.length} 個 cycle・只列化療藥・相隔超過 7 天切成新 cycle</span></h3>
-  <div class="tblwrap"><table class="tbl"><thead><tr><th>Cycle</th><th>D1</th><th class="num">間隔</th>${names.map(n=>`<th>${esc(n)}</th>`).join('')}<th>BSA</th>${names.map(n=>`<th class="num">${esc(n)}<br><span class="small mute">實際／理論</span></th>`).join('')}<th></th></tr></thead><tbody>
+  h+=`<div class="card"><h3>療程總表 <span class="small mute">共 ${cyc.length} 個 cycle・只列依 mg/m²／mg/kg 給藥或化療藥名的品項・相隔超過 7 天切成新 cycle</span></h3>
+  <div class="tblwrap"><table class="tbl"><thead><tr><th>Cycle</th><th>D1</th><th class="num">間隔</th>${names.map(n=>`<th>${esc(n)}</th>`).join('')}<th>BSA</th><th></th></tr></thead><tbody>
   ${cyc.map(c=>`<tr><td style="white-space:nowrap">${ro?`C${c.no}`:`C<input type="number" min="1" step="1" value="${c.no}" data-cno="${c.d1}" style="width:52px;padding:2px 4px" title="自動依序編號，可手動改；之後的 cycle 會接著往下數">`}${c.noMan?'<span class="small mute"> 手動</span>':''}</td>
     <td style="white-space:nowrap">${esc(c.d1)}${c.dates.length>1?`<span class="small mute"> ～${cMD(c.dates[c.dates.length-1])}</span>`:''}</td>
     <td class="num">${c.gap!=null?c.gap+' 天':'—'}</td>
-    ${names.map(n=>{const x=c.drugs.find(y=>y.name===n);return `<td class="small" style="white-space:nowrap">${x?`${x.m2each?x.m2each+' mg/m² ':''}${x.dailyMg!=null?`${cFix(x.dailyMg)} mg`:''} ${x.dTxt}<br><span class="mute">共 ${cFix(x.mg)} mg${x.m2?`（${cFix(x.m2)} mg/m²）`:''}</span>`:'—'}</td>`;}).join('')}
+    ${names.map(n=>{const x=c.drugs.find(y=>y.name===n);return `<td class="small" style="white-space:nowrap">${x?`${x.m2txt?x.m2txt+' mg/m² ':''}${x.dailyMg!=null?`${cFix(x.dailyMg)} mg`:''} ${x.dTxt}<br><span class="mute">共 ${cFix(x.mg)} mg${x.m2?`（${cFix(x.m2)} mg/m²）`:''}</span>${x.pct!=null?`<br>實際／理論 <b>${pct(x)}</b> <span class="mute">${cFix(x.dailyMg)}／${cFix(x.theo)}</span>`:''}`:'—'}</td>`;}).join('')}
     <td class="small" style="white-space:nowrap">${ro?(c.bsa||'—'):`<input type="number" step="0.01" min="0.2" max="3" value="${C.cyc[c.d1]&&C.cyc[c.d1].bsa||''}" placeholder="${c.bsa||'—'}" data-cbsa="${c.d1}" style="width:62px;padding:2px 4px" title="空白＝用醫囑單上離 D1 最近的體表面積">`} m²<br><span class="mute">${c.bsaSrc?esc(c.bsaSrc)+(c.bsaGap?`（離 D1 ${Math.abs(c.bsaGap)} 天）`:''):'醫囑單無 BSA'}</span></td>
-    ${names.map(n=>{const x=c.drugs.find(y=>y.name===n);return `<td class="num small">${x?`${pct(x)}${x.theo?`<br><span class="mute">${cFix(x.dailyMg)}／${cFix(x.theo)} mg</span>`:''}`:''}</td>`;}).join('')}
     <td class="small">${c.changed?'<span class="tag t-new">給法改變</span>':''}</td></tr>`).join('')}
-  <tr style="font-weight:700"><td colspan="3">累積</td>${names.map(n=>{const mg=cyc.reduce((a,c)=>a+((c.drugs.find(y=>y.name===n)||{}).mg||0),0),m2=cyc.reduce((a,c)=>a+((c.drugs.find(y=>y.name===n)||{}).m2||0),0);return `<td class="small">${cFix(mg)} mg${m2?`<br>${cFix(m2)} mg/m²`:''}</td>`;}).join('')}<td></td>${names.map(()=>'<td></td>').join('')}<td></td></tr>
+  <tr style="font-weight:700"><td colspan="3">累積</td>${names.map(n=>{const mg=cyc.reduce((a,c)=>a+((c.drugs.find(y=>y.name===n)||{}).mg||0),0),m2=cyc.reduce((a,c)=>a+((c.drugs.find(y=>y.name===n)||{}).m2||0),0);return `<td class="small">${cFix(mg)} mg${m2?`<br>${cFix(m2)} mg/m²`:''}</td>`;}).join('')}<td></td><td></td></tr>
   </tbody></table></div>
-  <div class="small mute" style="margin-top:6px">實際／理論＝每日實際用量 ÷（mg/m² × BSA）。BSA 預設取醫囑單 Cycle 區塊上離 D1 最近的一筆，可在欄內手動輸入覆蓋。間隔＝與前一個 cycle D1 相差天數。</div></div>`;
+  <div class="small mute" style="margin-top:6px">實際／理論＝每日實際用量 ÷（mg/m² × BSA）。BSA 預設取醫囑單 Cycle 區塊上離 D1 最近的一筆，可在欄內手動輸入覆蓋。間隔＝與前一個 cycle D1 相差天數。「50→45」＝流程中的 mg/m²→流程備註寫的 mg/m²；累積 mg/m² 用備註值。同一藥同日分 bolus 與持續滴注（CI，≥22 小時或 infusor）分開列。</div></div>`;
   // 各 cycle 明細
   cyc.slice().reverse().forEach((c,ri)=>{
     const lab=chemoLabs(p,c);
@@ -6942,7 +6945,7 @@ function renderChemo(p,ro){
       const vol=fl.reduce((a,r)=>a+(r.soln||r.qty),0),fvol=fs.reduce((a,r)=>a+(r.soln||0),0);
       const mann=fl.filter(r=>/mannitol/i.test(r.drug)).reduce((a,r)=>a+(r.soln||r.qty),0);
       return `<tr><td>D${dn}</td><td style="white-space:nowrap">${cMD(d)}</td>
-        <td>${ch.map(r=>`<b>${esc(cDrug(r.drug))}</b> ${cFix(r.qty)} mg${r.m2?` <span class="mute">(${r.m2} mg/m²${r.qty&&r.m2?`，回推 BSA ${(r.qty/r.m2).toFixed(2)}`:''})</span>`:''}${r.kg?` <span class="mute">(${r.kg} mg/kg)</span>`:''}${r.self?' <span class="tag">自費</span>':''}`).join('<br>')||'—'}</td>
+        <td>${ch.map(r=>`<b>${esc(cDrug(r.drug)+cMode(r))}</b> ${cFix(r.qty)} mg${r.m2?` <span class="mute">(${r.m2Note&&r.m2Note!==r.m2?`${r.m2}→${r.m2Note}`:r.m2} mg/m²${r.qty&&r.m2?`，回推 BSA ${(r.qty/(r.m2Note||r.m2)).toFixed(2)}`:''})</span>`:''}${r.note?`<br><span class="small mute">流程備註：${esc(r.note)}</span>`:''}${r.kg?` <span class="mute">(${r.kg} mg/kg)</span>`:''}${r.self?' <span class="tag">自費</span>':''}`).join('<br>')||'—'}</td>
         <td class="small">${sp.map(r=>`${esc(r.drug.replace(/\s*\d.*$/,''))} ${cFix(r.qty)}${r.soln?' mL':' mg'} ${esc(r.route)}`).join('<br>')||'—'}</td>
         <td class="num small">${vol?vol+' mL':'—'}${mann?`<br><span class="mute">含 Mannitol ${mann} mL</span>`:''}${fvol?`<br><span class="mute">另沖洗 ${fvol} mL</span>`:''}</td></tr>`;}).join('');
     const flows=[...new Map(c.rows.filter(r=>chemoKind(r)!=='flush').map(r=>[r.flow,r])).keys()];
@@ -6953,13 +6956,13 @@ function renderChemo(p,ro){
       <details style="margin-top:6px"><summary class="small" style="cursor:pointer">給藥流程原文（${flows.length} 項，不含沖洗）</summary><div class="small" style="margin-top:4px">${flows.map(f=>esc(f)).join('<br>')}</div></details>
       ${S.editMode&&!ro?`<div style="margin-top:8px;text-align:right"><button class="xdel" data-cdel="${c.d1}">✕ 刪除這個 cycle 的紀錄</button></div>`:''}`;
     const k='chemo-'+c.d1,open=(S.labUI.fold||{})[k]!=null?!!S.labUI.fold[k]:ri===0;
-    h+=`<details class="card dfold" data-fold="${k}" ${open?'open':''}><summary style="cursor:pointer"><b>C${c.no}</b>　${esc(c.d1)}　<span class="small mute">${c.drugs.map(x=>`${x.name} ${x.m2each?x.m2each+' mg/m²':cFix(x.mg)+' mg'} ${x.dTxt}`).join(' ＋ ')}</span>${c.changed?' <span class="tag t-new">給法改變</span>':''}</summary><div style="margin-top:8px">${body}</div></details>`;
+    h+=`<details class="card dfold" data-fold="${k}" ${open?'open':''}><summary style="cursor:pointer"><b>C${c.no}</b>　${esc(c.d1)}　<span class="small mute">${c.drugs.map(x=>`${x.name} ${x.m2txt?x.m2txt+' mg/m²':cFix(x.mg)+' mg'} ${x.dTxt}`).join(' ＋ ')}</span>${c.changed?' <span class="tag t-new">給法改變</span>':''}</summary><div style="margin-top:8px">${body}</div></details>`;
   });
   const sh=chemoSheetInfo(p);
   if(sh.length)h+=`<div class="card"><h3>醫囑單 Cycle 資料</h3>${sh.map(s=>`<div class="kv"><span class="k">${cMD(s.date)}</span><span class="small">BSA ${s.bsa} m²${s.ht?`・身高 ${s.ht}`:''}${s.wt?`・體重 ${s.wt}`:''}${s.ae.length?`<br><span class="mute">前次化療副作用：</span>${s.ae.map(a=>`${esc(a.n)} Gr.${a.g}`).join('、')}`:''}</span></div>`).join('')}</div>`;
   return h;}
 function chemoText(p){const cyc=chemoCycles(p);if(!cyc.length)return '';const names=[...new Set(cyc.flatMap(c=>c.drugs.map(x=>x.name)))];
-  const lines=cyc.map(c=>`C${c.no} ${c.d1}${c.gap!=null?`（間隔 ${c.gap} 天）`:''}：`+c.drugs.map(x=>`${x.name} ${x.m2each?x.m2each+' mg/m² ':''}${x.dailyMg!=null?cFix(x.dailyMg)+' mg ':''}${x.dTxt}${x.pct!=null?`（${Math.round(x.pct)}%，BSA ${c.bsa}）`:''}`).join(' + ')+(c.changed?' [給法改變]':''));
+  const lines=cyc.map(c=>`C${c.no} ${c.d1}${c.gap!=null?`（間隔 ${c.gap} 天）`:''}：`+c.drugs.map(x=>`${x.name} ${x.m2txt?x.m2txt+' mg/m² ':''}${x.dailyMg!=null?cFix(x.dailyMg)+' mg ':''}${x.dTxt}${x.pct!=null?`（${Math.round(x.pct)}%，BSA ${c.bsa}）`:''}`).join(' + ')+(c.changed?' [給法改變]':''));
   const cum=names.map(n=>{const mg=cyc.reduce((a,c)=>a+((c.drugs.find(y=>y.name===n)||{}).mg||0),0),m2=cyc.reduce((a,c)=>a+((c.drugs.find(y=>y.name===n)||{}).m2||0),0);return `${n} ${cFix(mg)} mg${m2?`（${cFix(m2)} mg/m²）`:''}`;});
   return `化療紀錄\n${lines.join('\n')}\n累積：${cum.join('、')}`;}
 function bindChemo(p,ro){
