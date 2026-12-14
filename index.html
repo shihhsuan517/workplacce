@@ -450,7 +450,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-14a';
+const APP_VER='2026-12-14b';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -1274,6 +1274,9 @@ const D_CAT=/^\s{0,4}(NEWD|NEW|CHG|REN|EXTN|TAPE|PREP|EXP|DC-[A-Z]|DC|\*\*\*#|St
 // 劑量與頻次在欄寬不足時會黏在一起（如 0.75PCQ12H），所以單位用已知清單比對，頻次前的空白可省略
 const D_TAIL=/^(.*?)\s+(?:(\d+\/\d+|\d*\.?\d+)\s*(PC|MG|UN|PK|ML|GM|UG|MU|KU|BT|DS|GT|IU|KE|ME|PI|PU|SP|UT|CC|U)|(QS))\s*([A-Z][A-Z0-9]*)\s+(?:(AC|PC|CC)\s+)?([A-Z]{2,4})(?:\s+(\S+))?(?:\s+(\S+))?$/;
 // 分數劑量（例：1/5PC、1/2PC）
+const D_UNITS="PC|MG|UN|PK|ML|GM|UG|MU|KU|BT|DS|GT|IU|KE|ME|PI|PU|SP|UT|CC|U";
+const D_CYC=new RegExp("^(.*?)\\s+(\\d*\\.?\\d+)\\s*("+D_UNITS+")\\s+(\\d*\\.?\\d+)\\s*("+D_UNITS+")\\s+(\\d+)\\s+([A-Z]{2,4})\\s+(\\d+)\\s*$","i");
+const D_NOFQ=new RegExp("^(.*?)\\s+(\\d+\\/\\d+|\\d*\\.?\\d+)\\s*("+D_UNITS+")\\s{3,}([A-Z]{2,4})(?:\\s+(\\d+天))?(?:\\s+(\\S+))?$");
 const fracNum=x=>{x=String(x);const f=x.match(/^(\d+)\/(\d+)$/);return f&&+f[2]?+(+f[1]/+f[2]).toFixed(4):parseFloat(x);};
 function parse(text){
   const orders=[], grid=[], batches=[], unrec=[];
@@ -1283,12 +1286,28 @@ function parse(text){
   // D: printed order sheet state
   let curT=null, inDrug=false, pending=null, last=null;
   const pushD=(cat,content)=>{
-    const m=content.replace(/\s+$/,"").match(D_TAIL);
-    if(!m) return false;
+    const c0=content.replace(/\s+$/,"");
+    let m=c0.match(D_TAIL), x=null;
+    if(!m){
+      // 化療/療程格式：劑量 每日量 日份 途徑 數量（無頻次欄，頻次由 每日量÷劑量 推回）
+      let k=c0.match(D_CYC);
+      if(k && ROUTE[k[7]]){
+        const n=Math.round(parseFloat(k[4])/parseFloat(k[2]));
+        const iv=/^I[VMD]|^SC$/.test(k[7]);
+        const fq=n===1?"QD":n===2?(iv?"Q12H":"BID"):n===3?(iv?"Q8H":"TID"):n===4?(iv?"Q6H":"QID"):"";
+        if(fq && k[3].toUpperCase()===k[5].toUpperCase()) x={name:k[1],qty:k[2],unit:k[3],freq:fq,route:k[7],days:k[6]+"天",fmt:"cyc"};
+      }
+      // 頻次欄空白（連續滴注，如 10PC  IVF 7天 20A）→ 視為 IRRE
+      if(!x){ k=c0.match(D_NOFQ); if(k && ROUTE[k[4]]) x={name:k[1],qty:k[2],unit:k[3],freq:"IRRE",route:k[4],days:k[5]||"",fmt:"nofq"}; }
+      if(!x) return false;
+      m=[c0,x.name,x.qty,x.unit,"",x.freq,"",x.route,x.days];
+    }
     const cu=cat.toUpperCase();
     const info=CAT[cu]||{n:cu,stop:/^DC/.test(cu)?1:0};
     const o={name:m[1].replace(/\s+/g," ").trim(),qty:m[4]?"":fracNum(m[2]),qtyRaw:m[4]?"":m[2],unit:m[4]?"QS":m[3].toUpperCase(),freq:m[5],meal:m[6]||"",route:m[7],days:m[8]||"",
       t:curT,dc:!!info.stop,cat:cu,code:cu,notes:[],seq:seq++,src:"醫囑單"};
+    if(x&&x.fmt==="nofq") o.freqBlank=true;
+    if(x&&x.fmt==="cyc") o.freqDerived=true;
     orders.push(o); last=o; if(curSheet) curSheet.drugs.push({name:o.name,dc:o.dc,cat:cu}); return true;
   };
   text.split(/\r?\n/).forEach(raw=>{
@@ -1362,6 +1381,12 @@ function parse(text){
     }
     unrec.push(line);
   });
+  // 療程格式同一張單內「NEW 後又 DC」的同一筆（重開更正）互相抵銷
+  { const drop=new Set();
+    orders.forEach((d,i)=>{ if(!d.dc||!d.freqDerived) return;
+      for(let j=i-1;j>=0;j--){ const o=orders[j]; if(+o.t!==+d.t) break;
+        if(!o.dc&&o.freqDerived&&!drop.has(o)&&drugKey(o.name)===drugKey(d.name)&&o.qty===d.qty&&o.unit===d.unit&&o.route===d.route){drop.add(o);drop.add(d);break;} } });
+    if(drop.size){ for(let i=orders.length-1;i>=0;i--) if(drop.has(orders[i])) orders.splice(i,1); } }
   return {orders,grid,batches,unrec,g0,nonDrug,sheets,sheetTimes,sheetInfo,drugLines};
 }
 
