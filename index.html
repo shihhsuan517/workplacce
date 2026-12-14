@@ -309,7 +309,8 @@ tr.old td{opacity:.5;text-decoration:line-through}
         <button id="btnAddPt" class="mtool">＋ 手動新增病患</button>
         <button id="btnExportSum" class="mtool">⇩ 匯出去識別摘要</button>
         <button id="btnPerfInfo" class="mtool ghost small">📊 工作檔大小與效能</button>
-        <input id="ptSearch" class="mtool" placeholder="搜尋床號、代號、姓名…">
+        <input id="ptSearch" class="mtool" placeholder="搜尋床號、代號、姓名、病歷號（含舊病患）" enterkeyhint="search">
+        <button id="btnArIdx" class="mtool ghost small" title="選一批舊病患檔，建立搜尋用的索引">🗂 建立／更新舊病患索引</button>
         <label class="small mute mtool" style="display:flex;gap:6px;align-items:center">
           <input type="checkbox" id="chkHide" style="width:auto"> 遮蔽姓名與病歷號
         </label>
@@ -336,6 +337,7 @@ tr.old td{opacity:.5;text-decoration:line-through}
   <div id="pastePreview"></div>
 </div></div>
 <div id="toast" class="hidden"></div>
+<input type="file" id="fileInputMulti" accept=".jcpw" multiple style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0" tabindex="-1" aria-hidden="true">
 <input type="file" id="fileInput" accept=".jcpw" style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0" tabindex="-1" aria-hidden="true">
 <script>/* iPad/iPhone 的檔案選擇器不認得 .jcpw，設 accept 會讓檔案變灰無法點選 */(function(){var i=document.getElementById("fileInput");if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))i.removeAttribute("accept");})();</script>
 
@@ -450,7 +452,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-14d';
+const APP_VER='2026-12-15a';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -846,7 +848,15 @@ function renderList(){
       ${p.name||p.code?`<div class="bc">${p.name?`<span class="${hide()?'blur':''}" style="font-size:11.5px">${esc(p.name)}</span>`:''}${p.code?`<span style="font-size:11.5px;opacity:.8">${p.name?' ':''}${esc(p.code)}</span>`:''}</div>`:''}
       <div class="bx">${ab.slice(0,ab.length>3?2:3).map(x=>`<span class="tag t-abx" style="font-size:10.5px;padding:0 4px">${esc(abxAbbr(x.name))}${x.dot?' D'+x.dot:''}</span>`).join('')}${ab.length>3?`<span class="tag t-abx" style="font-size:10.5px;padding:0 4px">+${ab.length-2}</span>`:''}${!ab.length&&dc&&!grp?`<span class="mute">${esc(dc)}</span>`:''}${iss?`<span title="待討論 ${iss} 項">📌${iss}</span>`:''}</div></div>`;}).join('')}</div>`).join('')||`<div class="small mute" style="padding:12px">${q||S.docF?'找不到符合的病患':'尚無在院病患'}</div>`;
   requestAnimationFrame(()=>{const c=document.querySelector('.bedcell.on');if(c&&window.matchMedia&&window.matchMedia('(max-width:720px)').matches){const g=c.parentElement;g.scrollLeft=Math.max(0,c.offsetLeft-g.offsetLeft-(g.clientWidth-c.offsetWidth)/2);}});
-  $('ptCount').textContent=`在院 ${S.data.patients.length} 位`;
+  if(q){const live=new Set(S.data.patients.map(p=>p.id)),qq=q.replace(/\s+/g,'');
+    const A=arIdx().filter(e=>!live.has(e.id)&&[e.bed,e.code,e.name,e.chartNo,e.dx,e.file].join(' ').toLowerCase().replace(/\s+/g,'').includes(qq)).sort((a,b)=>(b.dc||'').localeCompare(a.dc||''));
+    if(A.length&&!list.length)$('ptList').innerHTML=$('ptList').innerHTML.replace('找不到符合的病患','在院病患沒有符合的');
+    if(A.length)$('ptList').insertAdjacentHTML('beforeend',`<div class="bedhd">舊病患（${A.length}${A.length>30?'，顯示最近 30 位':''}）</div>`+A.slice(0,30).map(e=>`<div class="pitem" data-aid="${esc(e.id)}" style="border-color:var(--line)">
+      <div class="b"><span class="tag" style="font-size:10.5px;padding:0 4px">舊</span> ${esc(bedShort(e.bed)||e.bed||'')} ${esc(e.code||'')}</div>
+      <div class="c">${e.name?`<span class="${hide()?'blur':''}">${esc(e.name)}</span>`:''}${e.chartNo?` <span class="${hide()?'blur':''}">${esc(e.chartNo)}</span>`:''}${e.dc?`・出院 ${esc(e.dc)}`:''}</div>
+      ${e.dx?`<div class="c small mute" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(e.dx)}</div>`:''}</div>`).join(''));
+    else if(!arIdx().length)$('ptList').insertAdjacentHTML('beforeend',`<div class="small mute" style="padding:10px">舊病患還沒有索引：按「🗂 建立／更新舊病患索引」選一批舊病患檔，之後就能用姓名、病歷號搜尋舊病患。</div>`);}
+  $('ptCount').textContent=`在院 ${S.data.patients.length} 位${arIdx().length?`・舊病患索引 ${arIdx().length} 位`:''}`;
   S._abxSig=ptAbxSig();
 }
 $('btnPerfInfo').onclick=()=>{if(!S.data)return;const kb=x=>Math.round(JSON.stringify(x||'').length/1024);
@@ -859,8 +869,11 @@ $('btnPerfInfo').onclick=()=>{if(!S.data)return;const kb=x=>Math.round(JSON.stri
     ${rows.map(r=>`<tr><td>${esc(r.p.bed||'')}</td><td class="num">${r.tot}</td><td class="num">${r.ord}（${r.n}）</td><td class="num">${r.lab}</td><td class="num">${r.io}</td></tr>`).join('')}</tbody></table></div>
     <div class="small mute" style="margin-top:6px">只在本機計算，不會上傳。截圖或抄下數字給我即可判斷卡頓來源。</div>`,[{t:'關閉',v:0}]);};
 $('btnMTools').onclick=()=>{const a=document.querySelector('aside');a.classList.toggle('tools-open');$('btnMTools').textContent=a.classList.contains('tools-open')?'▴ 收起搜尋與功能':'☰ 搜尋、篩選與其他功能';};
-$('ptList').onclick=e=>{const it=e.target.closest('.bedcell,.pitem');if(!it)return;S.selId=it.dataset.id;S.archive=null;renderList();renderMain();};
+$('ptList').onclick=e=>{const ar=e.target.closest('[data-aid]');if(ar){openArchiveEntry(ar.dataset.aid);return;}const it=e.target.closest('.bedcell,.pitem');if(!it)return;S.selId=it.dataset.id;S.archive=null;renderList();renderMain();};
 $('ptSearch').oninput=renderList;
+$('ptSearch').onkeydown=e=>{if(e.key!=='Enter')return;const it=document.querySelectorAll('#ptList .bedcell,#ptList [data-aid]');if(it.length===1)it[0].click();};
+$('btnArIdx').onclick=()=>buildArchiveIndex();
+$('fileInputMulti').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;const items=[];for(const f of fs){try{items.push({text:await readFileText(f),name:f.name});}catch(err){}}indexArchiveItems(items);};
 $('chkHide').onchange=()=>{S.data.settings.hideNames=$('chkHide').checked;markDirty();renderList();renderMain();};
 $('btnAddPt').onclick=()=>{
   const p=newPatient();S.data.patients.push(p);S.selId=p.id;S.archive=null;S.tab='basic';markDirty();renderList();renderMain();
@@ -1077,6 +1090,51 @@ function bindForm(p,ro){
 }
 
 /* ===================== 舊病患 ===================== */
+/* ===================== 舊病患索引 ===================== */
+// 只存在工作檔（加密）；Chrome 另把檔案位置（FileSystemFileHandle）存在本機 IndexedDB，不上傳
+function arIdx(){return S.data.archiveIndex=S.data.archiveIndex||[];}
+function arPut(p,file,extra){const L=arIdx();const e=Object.assign({id:p.id,bed:p.bed||'',code:p.code||'',name:p.name||'',chartNo:p.chartNo||'',dx:String(p.dx||'').slice(0,80),adm:p.admitDate||'',dc:String(p.dischargedAt||'').slice(0,10),file:file||''},extra||{});
+  const i=L.findIndex(x=>x.id===e.id);if(i>=0)L[i]=Object.assign(L[i],e,{gdId:e.gdId||L[i].gdId});else L.push(e);S.dirty=true;return e;}
+const AH={db:null,open(){return this.db||(this.db=new Promise((res,rej)=>{try{const r=indexedDB.open('jcpw_archive_handles',1);r.onupgradeneeded=()=>r.result.createObjectStore('h');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}catch(e){rej(e);}}));},
+  async put(k,v){if(!v)return;try{const db=await this.open();await new Promise((res,rej)=>{const t=db.transaction('h','readwrite');t.objectStore('h').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error);});}catch(e){}},
+  async get(k){try{const db=await this.open();return await new Promise((res,rej)=>{const r=db.transaction('h').objectStore('h').get(k);r.onsuccess=()=>res(r.result||null);r.onerror=()=>rej(r.error);});}catch(e){return null;}}};
+let arExpect=null;
+async function openArchiveEntry(id){
+  const e=arIdx().find(x=>x.id===id);if(!e)return;
+  if(S.mode==='sample'){toast('範例模式不提供此功能');return;}
+  if(S.mode==='gd'){try{await gdAuth();let fid=e.gdId;if(!fid){const f=(await gdList(GD_ARCH)).find(f=>f.name===e.file);fid=f&&f.id;}
+      if(!fid){toast(`雲端「舊病患」資料夾找不到 ${e.file}`);return;}openArchiveText(await gdGet(fid),e.file,{gdId:fid});}catch(err){toast(gdErr(err));}return;}
+  if(FS){const h=await AH.get(id);
+    if(h){try{let ok=(await h.queryPermission({mode:'read'}))==='granted';if(!ok)ok=(await h.requestPermission({mode:'read'}))==='granted';
+        if(ok){openArchiveText(await (await h.getFile()).text(),h.name,{handle:h});return;}}catch(err){}}
+    const r=await modal('開啟舊病患檔',`請選這個檔案：<div style="margin:8px 0"><b>${esc(e.file||'（未記錄檔名）')}</b></div><div class="small mute">${esc([e.bed,e.code].filter(Boolean).join(' '))}${e.dc?`・出院 ${esc(e.dc)}`:''}。這次開啟後會記住位置，下次可直接打開。</div>`,[{t:'取消',v:false},{t:'選擇檔案',v:true,cls:'pri'}]);
+    if(!r.v)return;
+    try{const opt={types:FTYPES,multiple:false};if(S.lastArchiveHandle)opt.startIn=S.lastArchiveHandle;const [fh]=await window.showOpenFilePicker(opt);S.lastArchiveHandle=fh;
+      arExpect=id;openArchiveText(await (await fh.getFile()).text(),fh.name,{handle:fh});}catch(err){}
+    return;}
+  // iPad Safari 等：用 <label for> 直接觸發檔案選擇（保持使用者點擊手勢）
+  $('fileInput').dataset.purpose='archive';arExpect=id;
+  modal('開啟舊病患檔',`請在檔案視窗選這個檔案：<div style="margin:8px 0"><b>${esc(e.file||'（未記錄檔名）')}</b></div><div class="small mute">${esc([e.bed,e.code].filter(Boolean).join(' '))}${e.dc?`・出院 ${esc(e.dc)}`:''}</div>
+    <label for="fileInput" class="btnlike pri" style="display:inline-block;margin-top:10px;padding:8px 14px;border-radius:9px;background:var(--pri,#1f3a5f);color:#fff;cursor:pointer" onclick="setTimeout(()=>$('modal').classList.add('hidden'),300)">選擇檔案</label>`,[{t:'取消',v:false}]);
+}
+async function buildArchiveIndex(){
+  if(S.mode==='sample'){toast('範例模式不提供此功能');return;}
+  let items=[];
+  if(S.mode==='gd'){try{await gdAuth();const L=await gdList(GD_ARCH);if(!L.length){toast('雲端「舊病患」資料夾沒有檔案');return;}
+      toast(`讀取 ${L.length} 個舊病患檔中…`);for(const f of L){try{items.push({text:await gdGet(f.id),name:f.name,extra:{gdId:f.id}});}catch(e){}}}catch(e){toast(gdErr(e));return;}}
+  else if(FS){try{const opt={types:FTYPES,multiple:true};if(S.lastArchiveHandle)opt.startIn=S.lastArchiveHandle;const hs=await window.showOpenFilePicker(opt);
+      for(const h of hs){S.lastArchiveHandle=h;items.push({text:await (await h.getFile()).text(),name:h.name,handle:h});}}catch(e){return;}}
+  else{$('fileInputMulti').click();return;}
+  await indexArchiveItems(items);
+}
+async function indexArchiveItems(items){
+  let ok=0,bad=0,notArch=0;
+  for(const it of items){try{const r=await decryptText(it.text,S.pw);const p=r.obj.patients&&r.obj.patients[0];
+      if(r.kind!=='archive'||!p){notArch++;continue;}arPut(p,it.name,it.extra);if(it.handle)await AH.put(p.id,it.handle);ok++;}catch(e){bad++;}}
+  markDirty();renderList();
+  modal('舊病患索引',`已加入或更新 <b>${ok}</b> 位。${bad?`<br>${bad} 個檔案無法用目前密碼開啟（略過）。`:''}${notArch?`<br>${notArch} 個不是舊病患檔（略過）。`:''}<br><br><span class="small mute">之後在左側搜尋框輸入姓名或病歷號，就會一起列出舊病患。</span>`,[{t:'好',v:0}]);
+}
+
 async function discharge(p){
   if(S.mode==='sample'){toast('範例模式不提供歸檔');return;}
   const label=`${p.bed||''} ${p.code||''}`.trim()||'此病患';
@@ -1093,10 +1151,11 @@ async function discharge(p){
   try{
     const km=await newKeyMaterial(S.pw);
     const txt=await encryptObj({version:1,kind:'archive',patients:[copy]},km,'archive');
-    if(S.mode==='gd')await gdCreate(fname,txt,GD_ARCH);
+    if(S.mode==='gd'){const g=await gdCreate(fname,txt,GD_ARCH);var gdId=g&&g.id;}
     else if(handle){const w=await handle.createWritable();await w.write(txt);await w.close();S.lastArchiveHandle=handle;}
     else downloadText(txt,fname);
   }catch(e){toast('舊病患檔儲存失敗，病患仍保留在工作檔：'+e.message);return;}
+  arPut(copy,handle?handle.name:fname,typeof gdId!=='undefined'&&gdId?{gdId}:null);if(handle)AH.put(copy.id,handle);
   S.data.archivedIds=(S.data.archivedIds||[]).concat(p.id);
   S.data.patients=S.data.patients.filter(x=>x.id!==p.id);
   S.selId=sortedPatients()[0]?.id||null;S.tab='basic';
@@ -1105,14 +1164,14 @@ async function discharge(p){
 
 $('btnOpenArchive').onclick=async()=>{
   if(S.mode==='sample'){toast('範例模式不提供此功能');return;}
-  if(S.mode==='gd'){try{await gdAuth();const list=await gdList(GD_ARCH);const f=await gdPick('開啟舊病患檔（雲端）',list,'雲端「舊病患」資料夾目前沒有檔案。');if(!f)return;openArchiveText(await gdGet(f.id),f.name);}catch(e){toast(gdErr(e));}return;}
+  if(S.mode==='gd'){try{await gdAuth();const list=await gdList(GD_ARCH);const f=await gdPick('開啟舊病患檔（雲端）',list,'雲端「舊病患」資料夾目前沒有檔案。');if(!f)return;openArchiveText(await gdGet(f.id),f.name,{gdId:f.id});}catch(e){toast(gdErr(e));}return;}
   if(FS){
     try{const opt={types:FTYPES,multiple:false};if(S.lastArchiveHandle)opt.startIn=S.lastArchiveHandle;
       const [h]=await window.showOpenFilePicker(opt);S.lastArchiveHandle=h;
-      openArchiveText(await (await h.getFile()).text(),h.name);}catch(e){}
-  } else {$('fileInput').dataset.purpose='archive';$('fileInput').click();}
+      openArchiveText(await (await h.getFile()).text(),h.name,{handle:h});}catch(e){}
+  } else {arExpect=null;$('fileInput').dataset.purpose='archive';$('fileInput').click();}
 };
-async function openArchiveText(text,fileName){
+async function openArchiveText(text,fileName,src){
   let r=null;
   try{r=await decryptText(text,S.pw);}
   catch(e){
@@ -1123,13 +1182,17 @@ async function openArchiveText(text,fileName){
   }
   const p=r.obj.patients&&r.obj.patients[0];
   if(r.kind!=='archive'||!p){toast('這是工作檔，不是舊病患檔');return;}
-  ensurePatient(p);S.archive={patient:p,fileName};S.tab='overview';renderList();renderMain();
+  ensurePatient(p);
+  if(arExpect&&arExpect!==p.id)toast('注意：開啟的檔案不是搜尋選到的那位病人');arExpect=null;
+  arPut(p,fileName,src&&src.gdId?{gdId:src.gdId}:null);if(src&&src.handle)AH.put(p.id,src.handle);markDirty();
+  S.archive={patient:p,fileName};S.tab='overview';renderList();renderMain();
 }
 async function restoreArchive(){
   const p=JSON.parse(JSON.stringify(S.archive.patient));
   const ok=await confirmBox('復原為在院病患',`把「${esc((p.bed||'')+' '+(p.code||''))}」加回工作檔？舊病患檔本身不會刪除。`,'復原');
   if(!ok)return;
   if(S.data.patients.some(x=>x.id===p.id)||(S.data.archivedIds||[]).includes(p.id)||(S.data.deletedIds||[]).includes(p.id))p.id=uid();
+  S.data.archiveIndex=arIdx().filter(x=>x.id!==S.archive.patient.id);
   delete p.dischargedAt;S.data.patients.push(p);S.selId=p.id;S.archive=null;markDirty();renderList();renderMain();toast('已復原');
 }
 
@@ -1222,6 +1285,7 @@ function mergeCore(O){
   S.data.patients=S.data.patients.filter(p=>!arch.has(p.id));
   S.data.deletedIds=[...delIds].slice(-500);S.data.archivedIds=[...arch].filter(id=>!delIds.has(id));
   const P=(O.settings&&O.settings.pnProd)||{};if(Object.keys(P).length){S.data.settings.pnProd=Object.assign({},P,S.data.settings.pnProd||{});}
+  (O.archiveIndex||[]).forEach(e=>{const L=arIdx(),i=L.findIndex(x=>x.id===e.id);if(i<0)L.push(e);else if(!L[i].gdId&&e.gdId)L[i].gdId=e.gdId;});
   if(add||upd)S.dirty=true;
   return {add,upd,keep,skip,det};
 }
