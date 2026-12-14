@@ -450,7 +450,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-04d';
+const APP_VER='2026-12-14a';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -4699,30 +4699,44 @@ function examScrub(t){
   return String(t||'').replace(/^[ \t]*Worksheet\s*:[\s\S]*?(?=^[ \t]*Conclusions?\s*:)/m,'Worksheet:（申報段落未保存）\n').replace(/^\s*\(本內容僅供參考\)\s*$/gm,'').replace(/^\n+/,'').split('\n').map(l=>{if(!EXAM_PII.test(l))return l;EXAM_PII.lastIndex=0;const r=l.replace(EXAM_PII,'');return r.trim()?r.replace(/\s+$/,''):null;}).filter(l=>l!==null).join('\n');
 }
 /* ===== 成人心臟超音波（Philips 格式【區段】）：只列數字，不做判斷 ===== */
-function isAdultEcho(t){return /echocardiograph/i.test(t)&&(/【\s*(Left Ventricle|Atrium|Valve lesion)/i.test(t)||/\bEDD\s*\(mm\)/i.test(t));}
+function isAdultEcho(t){return /echocardiograph/i.test(t)&&(/【\s*(Left Ventricle|Atrium|Valve lesion)/i.test(t)||/\bEDD\s*\(mm\)/i.test(t)||/ECHOCARDIOGRAPHIC\s+REPORT\s*:\s*TTE/i.test(t)||/M-mode\s+measurements/i.test(t)&&/LVEDD\s*\(mm\)\s*=/i.test(t));}
 const AECHO_MEAS=[['AO','AO','mm'],['LA','LA','mm'],['IVS','IVS','mm'],['PW','PW','mm'],['EDD','EDD','mm'],['ESD','ESD','mm'],['EDV','EDV','mL'],['ESV','ESV','mL']];
 const AECHO_VALVES=['MS','MR','AS','AR','TS','TR','PS','PR'];
 function parseAdultEcho(t){
   const raw=String(t||'').replace(/\r/g,'').replace(/[＝]/g,'=').replace(/[；]/g,';').replace(/　/g,' ');
   const E={kind:'adult',meas:{},missing:[],valves:[],other:{},concl:[],quality:''};
-  AECHO_MEAS.forEach(([k])=>{const m=raw.match(new RegExp('\\b'+k+'\\s*\\((?:mm|ml)\\)\\s*[=:：]\\s*([\\d.]+)?','i'));if(!m)return;if(m[1]!=null)E.meas[k]=+m[1];else E.missing.push(k);});
+  const AL={PW:'(?:LV)?PW',EDD:'(?:LV)?EDD',ESD:'(?:LV)?ESD',EDV:'(?:LV)?EDV',ESV:'(?:LV)?ESV'};
+  AECHO_MEAS.forEach(([k])=>{const m=raw.match(new RegExp('\\b'+(AL[k]||k)+'\\s*\\((?:mm|ml)\\)\\s*[=:：]\\s*([\\d.]+)?','i'));if(!m)return;if(m[1]!=null)E.meas[k]=+m[1];else E.missing.push(k);});
+  let mm=raw.match(/LV\s*mass\s*\((?:gm|g)\)\s*[=:：]\s*([\d.]+)/i);if(mm)E.meas.LVmass=+mm[1];
+  // 另一種格式：LVEF 下一行「M-mode(Teichholz) = 64 %    2D(M-Simpson) = _ %」
+  const efs=[];raw.replace(/(M-mode\s*\(\s*Teichholz\s*\)|2D\s*\(\s*M-?Simpson\s*\)|Simpson|Teichholz)\s*=\s*([\d.]+|_+)?\s*%/gi,(a,meth,v)=>{efs.push({meth:meth.replace(/\s+/g,''),v:v&&!/^_+$/.test(v)?+v:null});return a;});
+  if(efs.length){E.other.efList=efs;}
+  if((mm=raw.match(/Mitral\s*E\s*\/\s*A\s*=\s*([\d.]+)\s*\/\s*([\d.]+)\s*cm\/s(?:\s*\(E\/A\s*ratio\s*=\s*([\d.]+)\))?/i))){E.meas.E=+mm[1];E.meas.A=+mm[2];E.meas.EA=mm[3]!=null?+mm[3]:+(mm[1]/mm[2]).toFixed(2);}
+  if((mm=raw.match(/Dec(?:eleration)?\s*Time\s*=\s*([\d.]+)\s*ms/i)))E.meas.DT=+mm[1];
+  if((mm=raw.match(/Sep\w*\s*E\s*\/\s*E['’′]\s*=\s*([\d.]+)/i)))E.meas.EeSep=+mm[1];
+  if((mm=raw.match(/Lat\w*\s*E\s*\/\s*E['’′]\s*=\s*([\d.]+)/i)))E.meas.EeLat=+mm[1];
+  if(E.meas.EeSep!=null&&E.meas.EeLat!=null)E.meas.Ee=+((E.meas.EeSep+E.meas.EeLat)/2).toFixed(1);
+  if((mm=raw.match(/Heart\s*size\s*:\s*([^;\n]+?)\s*\.?\s*;?\s*(?:Thickening\s*:\s*([^\n]+))?$/im))){E.other.size=mm[1].replace(/\s*\.$/,'').trim();if(mm[2])E.other.thick=mm[2].replace(/[.;]\s*$/,'').trim();}
+  if((mm=raw.match(/LV\s*systolic\s*function\s*:\s*([^\n]+?)(?=\s{2,}\d\)|$)/im)))E.other.lvsys=mm[1].trim();
   let m=raw.match(/LVEF[\s\S]{0,60}?by\s+([^:：\n]+?)\s*[:：]\s*([\d.]+)?\s*%/i);
-  if(m){if(m[2]!=null)E.meas.EF=+m[2];else E.missing.push('LVEF');E.meas.EFmethod=m[1].replace(/\s*measurement\s*$/i,'').trim();}
+  if(!m&&E.other.efList){const ok=E.other.efList.filter(x=>x.v!=null);if(ok.length){E.meas.EF=ok[ok.length-1].v;E.meas.EFmethod=ok.map(x=>x.meth).filter((x,i,a)=>x===ok[ok.length-1].meth).join('');}else E.missing.push('LVEF');
+    E.other.efList.filter(x=>x.v==null).forEach(x=>{E.other.efBlank=(E.other.efBlank||[]).concat(x.meth);});}
+  else if(m){if(m[2]!=null)E.meas.EF=+m[2];else E.missing.push('LVEF');E.meas.EFmethod=m[1].replace(/\s*measurement\s*$/i,'').trim();}
   else if((m=raw.match(/LVEF\s*[:：=]\s*([\d.]+)\s*%/i)))E.meas.EF=+m[1];
   else if(/LVEF/i.test(raw))E.missing.push('LVEF');
   if((m=raw.match(/TAPSE\s*[=:：]\s*([\d.]+)?\s*(?:mm)?/i))){if(m[1]!=null)E.meas.TAPSE=+m[1];else E.missing.push('TAPSE');}
-  if((m=raw.match(/\bE\s*\/\s*e['’′]?\s*(?:\([^)]*\))?\s*[=:：]\s*([\d.]+)?/)))(m[1]!=null?E.meas.Ee=+m[1]:E.missing.push('Ee'));
-  if((m=raw.match(/Wall\s*motion\s*[:：]\s*([^\n]+)/i)))E.other.wall=m[1].trim();
+  if(E.meas.Ee==null&&(m=raw.match(/\bE\s*\/\s*e['’′]?\s*(?:\([^)]*\))?\s*[=:：]\s*([\d.]+)?/)))(m[1]!=null?E.meas.Ee=+m[1]:E.missing.push('Ee'));
+  if((m=raw.match(/Wall\s*motion\s*[:：]\s*([^\n]+)/i)))E.other.wall=m[1].replace(/[\s.;]+$/,'').trim();
   const sec=name=>{const i=raw.search(new RegExp('【\\s*'+name,'i'));if(i<0)return '';const rest=raw.slice(i).split('\n').slice(1);const out=[];for(const l of rest){if(/【|^\s*Conclusions?\s*:/i.test(l))break;if(l.trim())out.push(l.trim());}return out.join('；');};
   E.other.diastolic=sec('Diastolic');
   raw.split('\n').forEach(l=>{const v=l.match(/^\s*(MS|MR|AS|AR|TS|TR|PS|PR)\s*[:：]\s*([^;\n]*);?(.*)$/);if(!v)return;
-    const vm=(v[3].match(/Vmax\s*=\s*([\d.]+)?\s*m\/s/i)||[]),pg=(v[3].match(/=\s*([\d.]+)?\s*mmHg/i)||[]);
+    const vm=(v[3].match(/V(?:max)?\s*=\s*([\d.]+)?\s*m\/s/i)||[]),pg=(v[3].match(/=\s*([\d.]+)?\s*mmHg/i)||[]);
     E.valves.push({k:v[1],grade:v[2].trim(),vmax:vm[1]!=null?+vm[1]:null,vmaxBlank:!!vm[0]&&vm[1]==null,pg:pg[1]!=null?+pg[1]:null});});
   const tr=E.valves.find(x=>x.k==='TR');if(tr&&tr.vmax!=null)E.meas.TRV=tr.vmax;else if(tr&&tr.vmaxBlank)E.missing.push('TRV');
   if((m=raw.match(/IVC[^:：\n]*[:：]\s*([^\n]+)/i))){const s=m[1].trim();E.other.ivcText=s;const d=s.match(/([\d.]+)\s*mm/i);if(d)E.meas.IVC=+d[1];
     const c=s.match(/collapse\s*([<>≧≦]=?\s*\d+\s*%|\d+\s*%)/i);if(c)E.other.ivcCollapse=c[1].replace(/\s+/g,'');E.other.ivcSniff=/sniff/i.test(s);}
   [['veg',/vegetation\s*[:：]\s*([^\n]+)/i],['effusion',/Pericardial\s*effusion\s*[:：]\s*([^\n]+)/i],['thrombus',/thrombus\s*[:：]\s*([^\n]+)/i],['congenital',/Congenital\s*lesions?\s*[:：]\s*([^\n]+)/i]]
-    .forEach(([k,re])=>{const x=raw.match(re);if(x)E.other[k]=x[1].replace(/[;.]\s*$/,'').trim();});
+    .forEach(([k,re])=>{const x=raw.match(re);if(x)E.other[k]=x[1].split(/\s{2,}|\s*\d+\)/)[0].replace(/[\s.;]+$/,'').trim();});
   const q=raw.match(/poor\s+(?:echo\s+)?window|suboptimal\s+(?:image|window|study)|limited\s+(?:study|window)|technically\s+difficult/i);if(q)E.quality=q[0];
   const ci=raw.search(/^[ \t]*Conclusions?[ \t]*:/im);
   if(ci>=0){for(const l of raw.slice(ci).split('\n').slice(1)){if(/判讀|報告醫師|^\s*#{8,}\s*$/.test(l))break;const c=l.replace(/#{3,}/g,'').trim();if(c)E.concl.push(c);}}
@@ -4770,10 +4784,14 @@ function adultEchoBlock(E,p,d){
     ${E.quality?`<div class="tag t-warn" style="margin-bottom:6px">影像品質：${esc(E.quality)}</div>`:''}
     <div>${chips}</div>
     <table class="tbl" style="margin-top:6px"><tbody>
+      ${O.size||O.thick?row('心臟大小／增厚',`${esc(O.size||'—')}${O.thick?`；Thickening：${esc(O.thick)}`:''}`):''}${O.lvsys?row('LV 收縮功能',esc(O.lvsys)):''}
+      ${O.efBlank?row('LVEF 未測方法',`<span class="under">${esc(O.efBlank.join('、'))}</span>`):''}
       ${O.wall?row('Wall motion',esc(O.wall)):''}${O.diastolic?row('舒張功能',esc(O.diastolic)):''}
+      ${E.meas.E!=null||E.meas.DT!=null||E.meas.EeSep!=null?row('舒張參數',[E.meas.E!=null?`Mitral E/A <b>${E.meas.E}/${E.meas.A}</b> cm/s（E/A ${E.meas.EA}）`:'',E.meas.DT!=null?`DT <b>${E.meas.DT}</b> ms`:'',E.meas.EeSep!=null?`E/e' septal <b>${E.meas.EeSep}</b>`:'',E.meas.EeLat!=null?`lateral <b>${E.meas.EeLat}</b>`:'',E.meas.EeSep!=null&&E.meas.EeLat!=null?`平均 <b>${E.meas.Ee}</b>（septal 與 lateral 平均，平台計算）`:''].filter(Boolean).join('　')):''}
+      ${E.meas.LVmass!=null?row('LV mass',`<b>${E.meas.LVmass}</b> g`):''}
       ${row('IVC',ivc)}${row('贅生物',esc(O.veg||'—'))}${row('心內血栓',esc(O.thrombus||'—'))}${row('心包膜積液',esc(O.effusion||'—'))}${O.congenital?row('先天性病灶',esc(O.congenital)):''}
     </tbody></table>${vt}
-    ${nilV.length?`<div class="small mute" style="margin-top:4px">nil：${nilV.map(v=>v.k).join('、')}</div>`:''}
+    ${nilV.length?`<div class="small mute" style="margin-top:4px">None／nil／Trivial：${nilV.map(v=>v.k+(/trivial/i.test(v.grade)?'（Trivial）':'')).join('、')}</div>`:''}
     <div style="margin-top:8px;font-weight:600">容量相關（只列數值）</div>
     <table class="tbl" style="margin-top:4px"><tbody>
       ${row('數值',`IVC ${ivc}　E/e' ${aeV(E,'Ee')}　TR Vmax ${aeV(E,'TRV','m/s')}　TAPSE ${aeV(E,'TAPSE','mm')}　LVEF ${aeV(E,'EF','%')}　心包膜積液 ${esc(O.effusion||'—')}`)}
