@@ -454,7 +454,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-16d';
+const APP_VER='2026-12-16e';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -2573,7 +2573,7 @@ function convertAmt(v,from,to){
 }
 function calcDripVol(d){
   if(d.dil==null||d.dil==='')return d.vol??'';
-  const extra=S.data.settings.dripInclDrugVol&&d.ampVol?(+d.amp)*d.ampVol:0;
+  const nAmp=d.byTotal&&d.ampPer?(+d.dose)/d.ampPer:(+d.amp);const extra=S.data.settings.dripInclDrugVol&&d.ampVol&&!(d.byTotal&&!d.ampPer)?nAmp*d.ampVol:0;
   return +((+d.dil)+extra).toFixed(1);
 }
 function matchDrip(m){return DRIP_CFG.find(c=>c.match.test(m.name+' '+(m.generic||'')));}
@@ -3372,7 +3372,7 @@ function dripInfoHTML(p,c){
   return `<details class="hist dinfo"><summary>藥物資訊${peds?'（兒科）':I?'（含 Lexidrug）':''}</summary><div style="margin-top:4px">${h}<div class="small mute" style="margin-top:4px">${src}</div></div></details>`;
 }
 function dresHTML(c,r,rh,peds){
-  if(r.stage==='incomplete-basic')return '<div class="mute">請輸入支數、每支劑量、稀釋總體積</div>';
+  if(r.stage==='incomplete-basic')return '<div class="mute">請輸入藥量與總體積</div>';
   let h=`<div class="line"><span class="mute">濃度</span><span class="v">${fmtN(r.concOrig)} ${c.ampUnit}/mL${c.conv!==1?` = ${fmtN(r.concOut)} ${c.outUnit}/mL`:''}</span></div>`;
   if(peds){}else if(r.concWarn)h+=`<div class="under">△ 超過院內常規最大濃度 ${c.maxTxt||c.maxConc+' '+c.ampUnit+'/mL'}</div>`;
   else if(c.maxConc&&r.concOrig)h+=`<div class="small mute">✓ 未超過院內常規最大濃度 ${c.maxTxt||c.maxConc+' '+c.ampUnit+'/mL'}</div>`;
@@ -3422,7 +3422,8 @@ function dripCard(p,id,ro){
   const inp=(k,lab,u)=>`<div><label>${lab}</label><div class="row" style="gap:4px;flex-wrap:nowrap"><input data-did="${id}" data-k="${k}" type="number" step="any" value="${esc(d[k]??'')}" ${ro?'disabled':''}><span class="u">${u}</span></div></div>`;
   return `<div class="dcard ${c.cat}"><div class="row"><h4>${c.label}</h4><span class="small mute">${c.ampText}</span><span style="flex:1"></span>${ro?'':`<button class="ghost small" data-drem="${id}" title="移除">✕</button>`}</div>
     <div class="src">${esc(src)}${d.recipeSrc?`（${esc(d.recipeSrc)}）`:''}</div>${tags?`<div style="margin-bottom:6px">${tags}</div>`:''}${titr}
-    <div class="din">${inp('amp','支數','amp')}${inp('dose','每支劑量',c.ampUnit)}${inp('vol','稀釋總體積','mL')}${inp('flow','流速','mL/hr')}</div>
+    <div class="din">${d.byTotal?inp('dose','總藥量',c.ampUnit):inp('amp','支數','amp')+inp('dose','每支劑量',c.ampUnit)}${inp('vol',d.byTotal?'總體積':'稀釋總體積','mL')}${inp('flow','流速','mL/hr')}</div>
+    ${ro?'':`<div class="small" style="margin:-2px 0 6px"><a href="#" data-dmode="${id}">${d.byTotal?'改用「支數 × 每支劑量」輸入':`改用「總藥量 ${c.ampUnit} ＋ 總體積」輸入（兒科配法）`}</a>${d.byTotal&&+d.dose>0&&c.ampDefault?`<span class="mute">　約 ${fmtN(+(d.dose/c.ampDefault).toFixed(3))} 支（${esc(c.ampText)}）</span>`:''}</div>`}
     <div class="dres" id="dres-${id}">${dresHTML(c,r,dripRuleHTML(p,c),p.template==='peds'?popMode(p):false)}</div>
     ${dripInfoHTML(p,c)}${noteHTML}
     ${hist.length?`<details class="hist"><summary>每日紀錄（${hist.length}）</summary><table class="tbl" style="margin-top:4px"><tbody>${hist.map(x=>`<tr><td>${esc(x.date.slice(5))} ${esc(x.time||'')}</td><td>${esc(fmtN(x.flow))} mL/hr</td><td>${esc(x.text||'')}</td></tr>`).join('')}</tbody></table></details>`:''}
@@ -3441,7 +3442,11 @@ function bindDrip(p,ro){
   if(ro)return;
   const sel=$('dripAddSel');
   if(sel)sel.onchange=()=>{const c=DRIP_BY_ID[sel.value];if(!c)return;
-    p.drips[c.id]={amp:1,dose:c.ampDefault,vol:c.volDefault??'',flow:'',dil:null,ampVol:c.ampVol,fromOrder:false};markDirty();renderMain();};
+    p.drips[c.id]=p.template==='peds'?{amp:1,dose:'',vol:'',flow:'',dil:null,ampVol:c.ampVol,fromOrder:false,byTotal:true}:{amp:1,dose:c.ampDefault,vol:c.volDefault??'',flow:'',dil:null,ampVol:c.ampVol,fromOrder:false};markDirty();renderMain();};
+  document.querySelectorAll('[data-dmode]').forEach(a=>a.onclick=e=>{e.preventDefault();const id=a.dataset.dmode,d=p.drips[id],c=DRIP_BY_ID[id];
+    if(!d.byTotal){const tot=(+d.amp||0)*(+d.dose||0);d.byTotal=true;d.amp=1;d.dose=tot?+tot.toFixed(4):'';}
+    else{const tot=+d.dose||0;d.byTotal=false;d.dose=c.ampDefault;d.amp=tot&&c.ampDefault?+(tot/c.ampDefault).toFixed(4):1;}
+    if(d.dil!=null&&d.dil!=='')d.vol=calcDripVol(d);logDrip(p,id);markDirty();renderMain();});
   const chk=$('chkDrugVol');
   if(chk)chk.onchange=()=>{S.data.settings.dripInclDrugVol=chk.checked;
     S.data.patients.forEach(x=>Object.values(x.drips||{}).forEach(d=>{if(d.dil!=null&&d.dil!=='')d.vol=calcDripVol(d);}));
