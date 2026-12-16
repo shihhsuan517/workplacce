@@ -7112,7 +7112,7 @@ function chemoVisual(p,cyc){
   const todayD=cDays(last.d1,today)+1;const inWin=todayD>=1&&todayD<=N;
   const kbs=Object.keys(byBase).map(chemoKB).filter(Boolean);const nd=kbs.find(k=>k.nadir&&k.nadir.anc);const pn=kbs.find(k=>k.nadir&&k.nadir.plt);
   const cell=(a,b,txt,bg,fg)=>`<div title="${txt}" style="grid-column:${a+1}/${b+2};background:${bg};color:${fg};border-radius:4px;padding:2px 4px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${txt}</div>`;
-  const gcols=`display:grid;grid-template-columns:92px repeat(${N},minmax(0,1fr));gap:2px;align-items:center`;const lab0=t=>`<div style="grid-column:1;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${t}">${t}</div>`;
+  const gcols=`display:grid;grid-template-columns:92px repeat(${N},minmax(0,1fr));gap:2px;align-items:center`;const lab0=t=>`<div style="grid-column:1;text-align:left;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${t}">${t}</div>`;
   let cal=`<div style="${gcols};font-size:11px;color:#888;text-align:center"><span style="text-align:left">Day</span>${Array.from({length:N},(_,i)=>`<span style="${inWin&&i+1===todayD?'color:#993C1D;font-weight:700;border-bottom:2px solid #D85A30':''}">${i+1}</span>`).join('')}</div>`;
   Object.keys(byBase).sort().forEach((b,bi)=>{const pc=CHEMO_PAL[(bi+3)%CHEMO_PAL.length];const days=[...new Set(byBase[b].flatMap(x=>x.days))].sort((a,c)=>a-c);
     let row='';let s=null,prev=null;days.concat([1e9]).forEach(dn=>{if(s==null){s=dn;prev=dn;return;}if(dn===prev+1){prev=dn;return;}row+=cell(s,prev,'&nbsp;',pc[2],pc[1]);s=dn;prev=dn;});
