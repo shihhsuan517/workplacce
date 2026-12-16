@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AKI 用藥評估｜進階臨床教學</title>
+<meta name="claude:search" content="AKI 用藥評估 (AKI medication review), part of an advanced clinical teaching series: a fill-in-the-blank SOAP template for a clinical pharmacist's medication review in acute kidney injury, laid out for both desktop and phone. The user types into blanks for renal function, labs, medications, KDIGO-style AKI classification, nephrotoxic and accumulation review, renal dosing, TDM and plan, with auto-calculated IBW, AdjBW, BMI, Cockcroft-Gault CrCl, urine output and days of therapy. On wide screens a live plain-text chart note sits beside the form; on phones it opens from a bottom bar and can be copied.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600&text=AKI%E7%94%A8%E8%97%A5%E8%A9%95%E4%BC%B0&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#e8e9f3);--mute:light-dark(#61656f,#9aa0b6);--acc:light-dark(#1d2bd8,#8e98ff);--on:light-dark(#fff,#0d0e18);--line:light-dark(#d9dce6,#2a2f46);--fld:light-dark(#f4f5fa,#161a2c);--band:light-dark(#eef0fd,#141833);--sab:env(safe-area-inset-bottom,0px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) 0 env(safe-area-inset-left,0)}
+h1,h2,h3,h4{font-family:Spectral,Georgia,serif;font-weight:600;line-height:1.1;margin:0}
+button{font:inherit;cursor:pointer;min-height:44px;border-radius:8px;padding:0 16px;border:1.5px solid var(--acc);background:var(--bg);color:var(--acc);font-weight:600;white-space:nowrap}
+button.pri{background:var(--acc);color:var(--on)}
+:focus-visible{outline:2.5px solid var(--acc);outline-offset:2px}
+html{scroll-padding-top:16px}
+@media (min-width:900px){html{scroll-padding-top:76px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--acc);color:#fff;padding:22px 16px 18px}
+header .in{max-width:1400px;margin:0 auto}
+header h1{font:600 clamp(32px,5.5vw,48px)/1.1 "Noto Serif TC",Spectral,serif}
+header .ey{display:block;font-size:14px;font-weight:600;opacity:.85;margin-bottom:6px}
+header .en{margin:4px 0 0;font:500 clamp(17px,2.4vw,21px)/1.3 Spectral,Georgia,serif;opacity:.95}
+header p{margin:6px 0 0;opacity:.9;max-width:64ch;font-size:15px}
+.bar{display:none}
+@media(min-width:900px) and (max-width:1099px){.bar .in button{display:inline-block}}
+@media(min-width:900px){
+ .bar{display:block;position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);z-index:6}
+ .bar .in{max-width:1400px;margin:0 auto;display:flex;gap:8px;align-items:center;padding:8px 16px}
+ .nav{display:flex;gap:2px;flex:1;overflow-x:auto}
+ .nav a{flex:none;color:var(--ink);text-decoration:none;font-weight:600;padding:10px 14px;border-radius:8px}
+ .nav a:hover{background:var(--band);color:var(--acc)}
+ .bar button{display:none}
+ .nav a small{color:var(--mute);font-weight:500;margin-left:4px}
+}
+</style>
+<header><div class="in">
+<span class="ey">進階臨床教學</span>
+<h1>AKI 用藥評估</h1>
+<p class="en">AKI medication review</p>
+<p>Fill in the blanks; the chart note builds itself as you type. Weights, BMI, CrCl, UO, peak ratio and DOT are calculated for you. De-identified data only — your draft stays in this browser.</p>
+</div></header>
+<div class="bar"><div class="in">
+<nav class="nav" id="nav" aria-label="Sections"></nav>
+<button class="clr" type="button">Clear all</button>
+<button class="pri cp" type="button">Copy note</button>
+</div></div>
+
+<style>
+.layout{max-width:1400px;margin:0 auto;padding:0 16px 24px}
+@media(min-width:1100px){.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,40%);gap:28px;padding-bottom:40px}}
+details.sec{margin:18px 0 0;border:1px solid var(--line);border-radius:12px;overflow:clip}
+details.sec>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--band);cursor:pointer;min-height:56px}
+details.sec>summary::-webkit-details-marker{display:none}
+summary b{font-family:Spectral,serif;font-size:36px;line-height:1;color:var(--acc);min-width:1ch}
+summary h2{font-size:22px;flex:1}
+summary .cnt{font-size:13px;color:var(--mute);white-space:nowrap}
+summary::after{content:"";width:10px;height:10px;border-right:2px solid var(--acc);border-bottom:2px solid var(--acc);transform:rotate(45deg);margin:0 4px 4px}
+details[open]>summary::after{transform:rotate(-135deg);margin-bottom:-4px}
+.body{padding:2px 14px 14px}
+h3{font-size:20px;margin:20px 0 6px;padding-bottom:6px;border-bottom:1.5px solid var(--line);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+h4{font:600 15px/1.4 Inter,sans-serif;color:var(--acc);margin:14px 0 4px}
+.ln{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:5px 0}
+.ln span{white-space:pre-wrap}
+.ln.help{font-size:14px;color:var(--mute)}
+input,select,textarea{font:16px/1.4 Inter,sans-serif;color:var(--ink);background:var(--fld);border:0;border-bottom:1.5px solid var(--line);border-radius:6px 6px 0 0;padding:9px 10px;min-height:44px;flex:1 1 12em;width:auto}
+input.n{flex:0 1 6.5em;text-align:center}
+input.s{flex:0 1 4.5em;text-align:center}
+input.c{background:var(--band);color:var(--acc);font-weight:600}
+select{flex:0 1 auto;max-width:100%}
+textarea{flex:1 1 100%;resize:vertical;min-height:64px}
+input:focus,select:focus,textarea:focus{border-bottom-color:var(--acc);outline:none;box-shadow:0 2px 0 var(--acc)}
+.it{position:relative;border-left:3px solid var(--line);padding:4px 0 8px 12px;margin:8px 0}
+.it.one{display:flex;gap:8px;align-items:center;border:0;padding:0;margin:2px 0}
+.it.one .ln{flex:1}
+.it:not(.one):has(.x) .ln:first-child{padding-right:92px}
+.no{font-family:Spectral,serif;font-size:20px;color:var(--acc)}
+button.x{border-color:var(--line);color:var(--mute);min-height:44px;padding:0 12px;font-weight:500;font-size:14px}
+.it:not(.one) button.x{position:absolute;top:4px;right:0}
+button.add{margin:6px 0 4px;border-style:dashed;font-size:15px}
+@media(max-width:600px){
+ .body{padding:2px 12px 12px}
+ input:not(.n):not(.s){flex-basis:100%}
+ input.n{flex:0 0 4.8em;padding-inline:4px}
+ input.s{flex:0 0 3.4em;padding-inline:4px}
+ .ln{gap:4px 6px}
+ .ln{gap:6px}
+ summary h2{font-size:20px}
+}
+</style>
+<div class="layout">
+<div class="col"><main id="form"></main>
+<style>
+#fb .q{margin:14px 0 4px;font-weight:600}
+#fb .hint{font-size:14px;color:var(--mute);margin:12px 0 0}
+.stars{display:flex;gap:6px;flex-wrap:wrap}
+.stars label{display:flex;align-items:center;justify-content:center;min-width:48px;min-height:44px;border:1.5px solid var(--line);border-radius:8px;cursor:pointer;font-weight:600}
+.stars input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+.stars input:checked+span{color:var(--on)}
+.stars label:has(input:checked){background:var(--acc);border-color:var(--acc);color:var(--on)}
+.stars label:has(input:focus-visible){outline:2.5px solid var(--acc);outline-offset:2px}
+#fb .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:16px}
+#fbmsg{font-size:14px;color:var(--acc)}
+#fb textarea,#fb select,#fb input[type=text]{width:100%}
+</style>
+<details class="sec" id="fb" open><summary><h2>學員回饋</h2><span class="cnt">給製作者的意見</span></summary><div class="body">
+<p class="hint">填完按「複製回饋」，再用 LINE 或 email 傳給鄭湜玄藥師。這份回饋只會留在你的裝置上，不會自動送出。</p>
+<div class="q">你的身分</div>
+<select id="fb-role" aria-label="身分"><option value="">請選擇</option><option>藥學系實習學生</option><option>PGY 藥師</option><option>臨床藥師</option><option>其他</option></select>
+<div class="q">整體評分（1 = 很不實用，5 = 非常實用）</div>
+<div class="stars" role="radiogroup" aria-label="整體評分">
+<label><input type="radio" name="fbr" value="1"><span>1</span></label><label><input type="radio" name="fbr" value="2"><span>2</span></label><label><input type="radio" name="fbr" value="3"><span>3</span></label><label><input type="radio" name="fbr" value="4"><span>4</span></label><label><input type="radio" name="fbr" value="5"><span>5</span></label>
+</div>
+<div class="q">最有幫助的部分</div>
+<textarea id="fb-good" rows="3" placeholder="例如：自動計算 CrCl、腎毒性藥物整理的架構"></textarea>
+<div class="q">不清楚或卡住的地方</div>
+<textarea id="fb-hard" rows="3" placeholder="例如：AKI 分期的欄位不知道怎麼填"></textarea>
+<div class="q">希望改進或新增的內容</div>
+<textarea id="fb-more" rows="3" placeholder="例如：加入 CRRT 劑量調整欄位"></textarea>
+<div class="q">稱呼（選填）</div>
+<input type="text" id="fb-name" placeholder="想匿名可以留空" autocomplete="off">
+<div class="row"><button class="pri" type="button" id="fb-copy">複製回饋</button><button type="button" id="fb-reset">清空</button><span id="fbmsg" aria-live="polite"></span></div>
+<pre id="fb-pre" hidden></pre>
+</div></details></div>
+
+<style>
+aside{display:none}
+@media(min-width:1100px){
+ aside{display:flex;flex-direction:column;position:sticky;top:76px;margin-top:18px;height:calc(100vh - 96px);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--band)}
+}
+aside.open{display:flex;flex-direction:column;position:fixed;inset:0;z-index:20;background:var(--bg);padding:env(safe-area-inset-top,0) 0 var(--sab)}
+.nh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+.nh h2{font-size:24px;flex:1}
+.nh label{display:flex;gap:8px;align-items:center;min-height:44px;font-size:15px}
+.nh input[type=checkbox]{width:20px;height:20px;min-height:0;flex:none;accent-color:var(--acc)}
+.close{display:none}
+aside.open .close{display:inline-block}
+pre{flex:1;margin:0;padding:14px;font:14px/1.55 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;background:var(--bg)}
+.nf{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line);align-items:center;flex-wrap:wrap}
+.nf .msg{flex:1;font-size:14px;color:var(--acc);min-height:20px}
+</style>
+<aside id="note" aria-label="Chart note">
+<div class="nh"><h2>Chart note</h2><label><input type="checkbox" id="omit" checked> Hide blank items</label><button class="close" type="button" id="close">Close</button></div>
+<pre id="out" tabindex="0"></pre>
+<div class="nf"><span class="msg" aria-live="polite"></span><button class="clr" type="button">Clear all</button><button class="pri cp" type="button">Copy note</button></div>
+</aside>
+</div>
+<style>
+footer{border-top:1px solid var(--line);padding:16px 16px calc(88px + var(--sab));text-align:center;font-size:14px;color:var(--mute)}
+@media(min-width:1100px){footer{padding-bottom:20px}}
+</style>
+<footer>臨床藥師鄭湜玄製作</footer>
+<style>
+.kid{position:fixed;right:10px;bottom:calc(70px + var(--sab));z-index:12;display:flex;align-items:flex-end;gap:6px;pointer-events:none}
+.kb{pointer-events:auto;border:0;background:none;padding:0;min-height:0;width:72px;height:72px;border-radius:50%}
+.kb img{width:72px;height:72px;object-fit:contain;display:block;filter:drop-shadow(0 3px 6px rgb(0 0 0/.18))}
+.bub{pointer-events:auto;max-width:min(260px,calc(100vw - 110px));background:var(--bg);color:var(--ink);border:1.5px solid var(--acc);border-radius:14px 14px 4px 14px;padding:10px 12px;font-size:14px;line-height:1.5;margin-bottom:28px;box-shadow:0 4px 14px rgb(0 0 0/.12);opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s;visibility:hidden}
+.bub.on{opacity:1;transform:none;visibility:visible}
+.bub b{display:block;color:var(--acc);font-size:13px;margin-bottom:2px}
+@keyframes hop{0%,100%{transform:none}40%{transform:translateY(-8px)}}
+.kb.hop img{animation:hop .5s ease}
+@media(min-width:1100px){.kid{right:30px;bottom:96px}.kb,.kb img{width:96px;height:96px}aside pre{padding-bottom:120px}}
+</style>
+<div class="kid" id="kid"><div class="bub" id="bub" role="status" aria-live="polite"></div><button class="kb" id="kb" type="button" aria-label="小腎的提醒"><img id="kimg" src="kidney/ok.webp" alt=""></button></div>
+
+<style>
+.mb{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--bg);border-top:1px solid var(--line);padding:8px 12px calc(8px + var(--sab));display:flex;gap:8px;align-items:center;box-shadow:0 -4px 16px rgb(0 0 0/.08)}
+.mb select{flex:1 1 auto;min-width:0;font-weight:600}
+.mb .msg{position:absolute;left:12px;right:12px;bottom:calc(100% + 6px);text-align:center;font-size:14px;color:var(--on);background:var(--acc);border-radius:8px;padding:6px;display:none}
+.mb .msg:not(:empty){display:block}
+@media(min-width:1100px){.mb{display:none}}
+body.lock{overflow:hidden}
+</style>
+<div class="mb">
+<select id="jump" aria-label="Jump to section"></select>
+<button type="button" id="open">Note</button>
+<button class="pri cp" type="button">Copy</button>
+<span class="msg" aria-live="polite"></span>
+</div>
+
+<script>
+{
+const T=[
+{id:'case',name:'Case',g:[
+ {b:['This is a case of a {age|n}-year-old {sex|sel:male/female}.']},
+ {h:'# Allergy: {allergy||e.g., NKDA}',b:[]}]},
+{id:'s',L:'S',name:'Subjective',g:[
+ {h:'# Active problems',b:[{r:'actp',t:['- {v||Problem}']}]},
+ {h:'# Inactive problems',b:[{r:'inp',t:['- {v||Problem}']}]},
+ {h:'# Underlying diseases',b:[{r:'ud',t:['- {v||Disease}']}]}]},
+{id:'o',L:'O',name:'Objective',g:[
+ {h:'# Patient characteristics',b:['- Height: {ht|n} cm.','- TBW: {tbw|n} kg; IBW: {ibw|c} kg; AdjBW: {adjbw|c} kg.','- BMI: {bmi|c} kg/m².','?IBW by Devine; AdjBW = IBW + 0.4 × (TBW − IBW). Auto values can be overwritten; clear a box to bring the auto value back.']},
+ {h:'# Renal function',b:['- Baseline SCr: {bscr|n} mg/dL (date/source: {bsrc||date / source}).','- SCr trend: {s1|n} (HD{h1|s}) → {s2|n} (HD{h2|s}) → {s3|n} mg/dL (HD{h3|s}).','- Peak SCr: {peak|c} mg/dL ({ratio|c} × baseline).','- BUN: {bun|n} mg/dL.','?Total urine output for the UO calculation: {uovol|n} mL','- UO: {uo|c} mL/kg/hr (IBW) over {uohr|n} hr.','- CrCl (C-G, {cgw|sel:TBW/IBW/AdjBW} BW): {crcl|c} mL/min.','?C-G uses the last SCr entered in the trend. It isn\'t valid while SCr is still changing.','- Cystatin C/eGFRcr-cys: {cys}.','- Kidney damage biomarkers: {bio}.','- RRT: {rrt}.']},
+ {h:'# Hemodynamic and fluid status',b:['- BP/MAP: {bp}.','- Vasopressor support: {vp}.','- Daily I/O: {dio}.','- Cumulative I/O: {cio}.','- BW trend: {bwt}.','- Edema: {ed}.']},
+ {h:'# Relevant laboratory findings',b:['- Na: {na|n} mEq/L; K: {k|n} mEq/L.','- Mg: {mg|n}; P: {p|n} mg/dL; Ca: {ca|n} mg/dL.','- pH: {ph|n}; HCO₃⁻: {hco3|n} mmol/L.','- Urinalysis/urine sediment: {ua|ta}.','- UACR/UPCR: {uacr}.','- Other relevant findings: {oth|ta}.']},
+ {h:'# Current medications',parent:1,b:[]},
+ {h:'Antimicrobial agents:',b:[{r:'abx',t:['- {v||Drug, dose, route, frequency}']}]},
+ {h:'Regular medications:',b:[{r:'reg',t:['- {v||Drug, dose, route, frequency}']}]},
+ {h:'Continuous infusions:',b:[{r:'inf',t:['- {v||Drug, concentration, infusion rate, dose}']}]},
+ {h:'PRN medications:',b:[{r:'prn',t:['- {v||Drug, dose, route, frequency}']}]}]},
+{id:'a',L:'A',name:'Assessment',g:[
+ {h:'# AKI classification (KDIGO 2026 public review draft)',b:['- Peak classification: C{cc|s} / U{uc|s} / B{bc|s}.','- Category: {cat|sel:AKI/AKI on CKD/AKD/Undetermined}.','- Duration: {dur|sel:Transient/Persistent/Undetermined}.','- Current phase: {ph2|sel:Worsening/Plateau/Recovering/Recovered to baseline by SCr criteria}.','- SCr status: {scrs|sel:Relatively stable/Non-steady state}.']},
+ {h:'# Antimicrobial treatment history',parent:1,b:[]},
+ {h:'Current:',b:['?Today is HD{curhd|s}, used to count DOT.',{r:'abc',lbl:'antimicrobial',t:['- {d||Drug}: HD{s|s}–ongoing (DOT {dot|c}).']}]},
+ {h:'Discontinued:',b:[{r:'abd',lbl:'antimicrobial',t:['- {d||Drug}: HD{s|s}–HD{e|s} (DOT {dot|c}).']}]},
+ {h:'# Review of potential nephrotoxic medications',b:[{r:'nep',lbl:'drug',t:['{#}. {d||Drug}','   - Dose/route/frequency: {dose}.','   - Exposure period: {f||from}–{t||to}.','   - Potential nephrotoxic mechanism: {m|ta}.','   - Relevant risk factors and laboratory findings: {r|ta}.']}]},
+ {h:'# Review of potential drug accumulation',b:[{r:'acc',lbl:'drug',t:['{#}. {d||Drug}','   - Dose/route/frequency: {dose}.','   - Exposure period: {f||from}–{t||to}.','   - Renal elimination/active metabolites: {e|ta}.','   - Renal function during treatment: {rf|ta}.','   - Potential accumulation-related adverse effects: {ae|ta}.']}]},
+ {h:'# Renal dosage assessment',b:['- Estimated renal function for drug dosing: {erf}.','- Reliability of renal function estimation: {rel|ta}.',{r:'rd',lbl:'drug',t:['{#}. {d||Drug}','   - Current regimen: {cur}.','   - Reference regimen according to renal function: {ref|ta}.','   - Dosage assessment: {as|sel:Appropriate/Requires reassessment/Insufficient information}.']}]},
+ {h:'# Therapeutic drug monitoring',b:[{r:'tdm',lbl:'drug',t:['- Drug: {d}.','- Current regimen: {cur}.','- Latest drug concentration and sampling time: {lvl}.','- Target concentration/exposure: {tgt}.','- TDM assessment: {as|ta}.']}]},
+ {h:'# Identified medication discrepancies via Pharm-Cloud',b:['?Compare Pharm-Cloud records with current orders. List only real discrepancies; note whether each is intentional.',{r:'mdis',lbl:'discrepancy',t:['- {d||Drug (Pharm-Cloud record)}: {ty|sel:Omission/Addition/Dose discrepancy/Frequency discrepancy/Route discrepancy/Therapeutic duplication/Other}; {in|sel:Intentional/Unintentional/Unclear}; {n||details / relevance to AKI}.']}]},
+ {h:'# Other medication-related considerations',b:['- Relevant drug–drug interactions: {ddi|ta}.','- Medication-related electrolyte abnormalities or risks: {lyte|ta}.','- Medication-associated fluid and sodium load: {na2|ta}.','- Previously reduced medication doses: {red|ta}.','- Temporarily withheld medications: {held|ta}.']}]},
+{id:'p',L:'P',name:'Plan',g:[
+ {h:'# Nephrotoxic medication review',b:[{r:'pn',lbl:'drug',t:['- Consider discontinuing, withholding, or substituting {d||Drug}, if clinically appropriate.']}]},
+ {h:'# Renal dosage adjustment',b:[{r:'pra',lbl:'drug',t:['- Drug: {d}.','- Current regimen: {cur}.','- Recommended regimen: {rec}.','- Rationale: {why|ta}.']}]},
+ {h:'# Dose reassessment during AKI recovery',b:[{r:'pre',lbl:'drug',t:['- Consider re-escalating the dose of {d||Drug} according to improving renal function.']}]},
+ {h:'# Therapeutic drug monitoring',b:[{r:'ptdm',lbl:'TDM plan',t:['- Recommended sampling time: {t}.','- Target concentration/exposure: {tgt}.']}]},
+ {h:'# Medication resumption',b:[{r:'pres',lbl:'medication',t:['- Medication: {m}.','- Criteria for resumption: {c|ta}.']}]},
+ {h:'# Monitoring and follow-up',b:['- Renal function and UO: {mr|ta}.','- Electrolytes and fluid balance: {ml|ta}.','- Drug-related adverse effects: {mae|ta}.','- Therapeutic response: {mtr|ta}.','- Timing/criteria for subsequent dosage adjustment: {mt|ta}.']}]},
+{id:'ref',name:'Reference',label:'Reference:',g:[
+ {b:[{r:'refs',lbl:'reference',t:['{#}. {v|ta|Citation}']}]}]}
+];
+
+const KEY='aki-med-review-v1';
+const REPS={};T.forEach(s=>s.g.forEach(g=>g.b.forEach(b=>{if(typeof b!=='string')REPS[b.r]=b})));
+let S={f:{},r:{},man:{},omit:true,closed:[]};
+try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d)S=Object.assign(S,d)}catch(e){}
+if(!Array.isArray(S.closed))S.closed=[];
+try{if(S.r.home&&S.r.home.some(x=>(x.v||'').trim())&&!(S.r.mdis||[]).some(x=>Object.values(x).some(v=>String(v).trim()))){S.r.mdis=S.r.home.filter(x=>(x.v||'').trim()).map(x=>({d:x.v}))}delete S.r.home}catch(e){}
+const fix=()=>{for(const k in REPS){if(!Array.isArray(S.r[k])||!S.r[k].length)S.r[k]=[{}]}};fix();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const parse=p=>{const a=p.split('|');return{k:a[0],t:a[1]||'',ph:a[2]||''}};
+const keysOf=t=>[...t.matchAll(/\{([^}#]+)\}/g)].map(m=>parse(m[1]).k);
+const SK=T.map(s=>{const f=[],r=[];s.g.forEach(g=>{if(g.h)f.push(...keysOf(g.h));g.b.forEach(b=>{if(typeof b==='string'){if(b[0]!=='?')f.push(...keysOf(b))}else r.push(b.r)})});return{f,r}});
+
+function field(p,ctx){
+ const {k,t,ph}=parse(p);
+ const v=ctx?(S.r[ctx.r][ctx.i][k]||''):(S.f[k]||'');
+ const da=ctx?`data-r="${ctx.r}" data-i="${ctx.i}" data-k="${k}"`:`data-k="${k}"`;
+ const al=` aria-label="${esc(ph||k)}"`;
+ if(t.startsWith('sel:'))return `<select ${da}${al}><option value=""></option>${t.slice(4).split('/').map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select>`;
+ if(t==='ta')return `<textarea rows="2" ${da} placeholder="${esc(ph)}"${al}>${esc(v)}</textarea>`;
+ const cls={n:'n',s:'s',c:'n c'}[t]||'';
+ return `<input type="text" enterkeyhint="next" autocomplete="off"${t==='n'||t==='c'?' inputmode="decimal"':''} class="${cls}" ${da} value="${esc(v)}" placeholder="${esc(t==='c'?'auto':ph)}"${al}>`;
+}
+function segs(text,ctx,n){
+ return text.replace(/^\s*-\s*/,'').split(/(\{[^}]+\})/).map(s=>{
+  if(!s)return '';
+  if(s==='{#}')return `<b class="no">${n}</b>`;
+  if(s[0]==='{'&&s.endsWith('}'))return field(s.slice(1,-1),ctx);
+  return `<span>${esc(s)}</span>`}).join('');
+}
+function repHTML(b){
+ const items=S.r[b.r],one=b.t.length===1;
+ return items.map((it,i)=>`<div class="it${one?' one':''}">${b.t.map(l=>`<div class="ln">${segs(l,{r:b.r,i},i+1)}</div>`).join('')}${items.length>1?`<button class="x" type="button" data-del="${b.r}" data-i="${i}" aria-label="Remove item ${i+1}">Remove</button>`:''}</div>`).join('')
+  +`<button class="add" type="button" data-add="${b.r}">+ Add ${b.lbl||'item'}</button>`;
+}
+function grp(g){
+ let h='';
+ if(g.h){const tag=g.h.startsWith('#')?'h3':'h4';h=`<${tag}>${segs(g.h.replace(/^#\s*/,''),null)}</${tag}>`}
+ return h+g.b.map(b=>typeof b==='string'?`<div class="ln${b[0]==='?'?' help':''}">${segs(b.replace(/^\?/,''),null)}</div>`:`<div class="rep" id="rep-${b.r}">${repHTML(b)}</div>`).join('');
+}
+const form=document.getElementById('form');
+function render(){
+ form.innerHTML=T.map((s,si)=>`<details class="sec" id="${s.id}"${S.closed.includes(s.id)?'':' open'}><summary>${s.L?`<b>${s.L}</b>`:''}<h2>${s.name}</h2><span class="cnt" id="cnt-${si}"></span></summary><div class="body">${s.g.map(grp).join('')}</div></details>`).join('');
+}
+document.getElementById('nav').innerHTML=T.map((s,si)=>`<a href="#${s.id}">${s.L||s.name}<small id="nc-${si}"></small></a>`).join('')+'<a href="#fb">回饋</a>';
+document.getElementById('jump').innerHTML=`<option value="">Jump to…</option>`+T.map(s=>`<option value="${s.id}">${s.L?s.L+' · ':''}${s.name}</option>`).join('')+'<option value="fb">學員回饋</option>';
+
+const num=v=>{const x=parseFloat(String(v??'').replace(/[^\d.\-]/g,''));return isFinite(x)?x:null};
+const r1=x=>Math.round(x*10)/10,r2=x=>Math.round(x*100)/100;
+function setC(k,val,ctx){
+ const mk=ctx?`${ctx.r}.${ctx.i}.${k}`:k;
+ if(S.man[mk])return;
+ const s=val==null?'':String(val);
+ const el=ctx?form.querySelector(`[data-r="${ctx.r}"][data-i="${ctx.i}"][data-k="${k}"]`):form.querySelector(`[data-k="${k}"]:not([data-r])`);
+ if(ctx)S.r[ctx.r][ctx.i][k]=s;else S.f[k]=s;
+ if(el&&el.value!==s)el.value=s;
+}
+function compute(){
+ const f=S.f,ht=num(f.ht),tbw=num(f.tbw),sex=f.sex;
+ let ibw=null;if(ht&&sex)ibw=r1((sex==='female'?45.5:50)+0.91*(ht-152.4));
+ setC('ibw',ibw);
+ const IBW=num(f.ibw);
+ setC('adjbw',IBW&&tbw?r1(IBW+0.4*(tbw-IBW)):null);
+ setC('bmi',ht&&tbw?r1(tbw/((ht/100)**2)):null);
+ const scr=[f.s1,f.s2,f.s3].map(num).filter(x=>x!=null);
+ setC('peak',scr.length?Math.max(...scr):null);
+ const pk=num(f.peak),b=num(f.bscr);
+ setC('ratio',pk&&b?r1(pk/b):null);
+ const uv=num(f.uovol),uh=num(f.uohr);
+ setC('uo',uv!=null&&uh&&IBW?r2(uv/IBW/uh):null);
+ const age=num(f.age),last=scr.length?scr[scr.length-1]:null;
+ const wt={TBW:tbw,IBW:IBW,AdjBW:num(f.adjbw)}[f.cgw];
+ setC('crcl',age&&sex&&wt&&last?Math.round((140-age)*wt/(72*last)*(sex==='female'?0.85:1)):null);
+ const cur=num(f.curhd);
+ S.r.abc.forEach((it,i)=>{const s=num(it.s);setC('dot',cur!=null&&s!=null&&cur>=s?cur-s+1:null,{r:'abc',i})});
+ S.r.abd.forEach((it,i)=>{const s=num(it.s),e=num(it.e);setC('dot',s!=null&&e!=null&&e>=s?e-s+1:null,{r:'abd',i})});
+}
+
+const val=v=>String(v??'').trim();
+function fill(text,get){
+ let any=false;
+ const s=text.replace(/\{([^}#]+)\}(\.?)/g,(m,p,dot)=>{let v=val(get(parse(p).k));if(v){any=true;if(dot)v=v.replace(/\.+$/,'')}return (v||'___')+dot});
+ return {s,any};
+}
+function build(omit){
+ const out=[];
+ T.forEach(sec=>{
+  const res=sec.g.map(g=>{
+   if(g.parent)return null;
+   const head=g.h?fill(g.h,k=>S.f[k]):null;
+   const chunks=[];let lines=[];
+   g.b.forEach(b=>{
+    if(typeof b==='string'){if(b[0]==='?')return;const r=fill(b,k=>S.f[k]);if(!omit||r.any)lines.push(r.s);return}
+    if(lines.length){chunks.push(lines.join('\n'));lines=[]}
+    let n=0;
+    const items=S.r[b.r].map(it=>{const rs=b.t.map(l=>fill(l,k=>it[k]));return (!omit||rs.some(r=>r.any))?rs.map(r=>r.s).join('\n'):null}).filter(Boolean).map(s=>s.replace('{#}',++n));
+    if(items.length)chunks.push(items.join(b.t.length>1?'\n\n':'\n'));
+   });
+   if(lines.length)chunks.push(lines.join('\n'));
+   const printed=!omit||(head&&head.any)||chunks.length>0;
+   return printed?[head?head.s:'',...chunks].filter(Boolean).join('\n\n'):'';
+  });
+  sec.g.forEach((g,i)=>{
+   if(!g.parent)return;
+   let any=false;
+   for(let j=i+1;j<sec.g.length&&!(sec.g[j].h||'').startsWith('#');j++)if(res[j])any=true;
+   res[i]=any?g.h:'';
+  });
+  const body=res.filter(Boolean);
+  if(!body.length)return;
+  const lab=sec.label||(sec.L?sec.L+':':'');
+  out.push([lab,...body].filter(Boolean).join('\n\n'));
+ });
+ return out.join('\n\n');
+}
+
+const outEl=document.getElementById('out'),omitEl=document.getElementById('omit');
+omitEl.checked=S.omit!==false;
+function counts(){
+ SK.forEach((sk,si)=>{
+  let n=sk.f.filter(k=>val(S.f[k])).length;
+  sk.r.forEach(r=>S.r[r].forEach(it=>{if(Object.values(it).some(v=>val(v)))n++}));
+  const t=n?`${n} filled`:'';
+  const a=document.getElementById('cnt-'+si),b=document.getElementById('nc-'+si);
+  if(a)a.textContent=t;if(b)b.textContent=n?String(n):'';
+ });
+}
+const refresh=()=>{outEl.textContent=build(omitEl.checked)||'(Nothing filled in yet.)';counts()};
+
+function onInput(e){
+ const el=e.target;
+ if(el===omitEl){S.omit=el.checked;save();refresh();return}
+ if(el.id==='jump'){if(el.value){const d=document.getElementById(el.value);d.open=true;d.scrollIntoView({behavior:'smooth'});el.value=''}return}
+ const k=el.dataset.k;if(!k)return;
+ const r=el.dataset.r,i=+el.dataset.i;
+ if(r)S.r[r][i][k]=el.value;else S.f[k]=el.value;
+ if(el.classList.contains('c')){const mk=r?`${r}.${i}.${k}`:k;if(el.value.trim())S.man[mk]=1;else delete S.man[mk]}
+ compute();save();refresh();
+}
+document.addEventListener('input',onInput);
+document.addEventListener('change',onInput);
+
+form.addEventListener('toggle',e=>{
+ const d=e.target;if(!d.classList||!d.classList.contains('sec'))return;
+ S.closed=S.closed.filter(x=>x!==d.id);if(!d.open)S.closed.push(d.id);save();
+},true);
+
+form.addEventListener('keydown',e=>{
+ if(e.key!=='Enter'||e.target.tagName!=='INPUT')return;
+ e.preventDefault();
+ const all=[...form.querySelectorAll('input,select,textarea')].filter(x=>x.offsetParent);
+ const nx=all[all.indexOf(e.target)+1];if(nx)nx.focus();else e.target.blur();
+});
+
+form.addEventListener('click',e=>{
+ const a=e.target.closest('[data-add]'),d=e.target.closest('[data-del]');
+ if(!a&&!d)return;
+ const k=(a||d).dataset.add||(a||d).dataset.del;
+ if(a)S.r[k].push({});else S.r[k].splice(+d.dataset.i,1);
+ for(const m in S.man)if(m.startsWith(k+'.'))delete S.man[m];
+ document.getElementById('rep-'+k).innerHTML=repHTML(REPS[k]);
+ if(a){const its=document.querySelectorAll(`#rep-${k} .it`);its[its.length-1].querySelector('input,textarea,select')?.focus()}
+ compute();save();refresh();
+});
+
+document.getElementById('nav').addEventListener('click',e=>{const a=e.target.closest('a');if(a){const d=document.getElementById(a.getAttribute('href').slice(1));if(d)d.open=true}});
+
+const msgs=[...document.querySelectorAll('.msg')];
+const say=t=>{msgs.forEach(m=>m.textContent=t);setTimeout(()=>msgs.forEach(m=>m.textContent=''),3500)};
+async function copy(){
+ const t=build(omitEl.checked);
+ try{await navigator.clipboard.writeText(t);say('Copied to clipboard.')}
+ catch(e){openNote();const rg=document.createRange();rg.selectNodeContents(outEl);const s=getSelection();s.removeAllRanges();s.addRange(rg);say('Note selected — copy it with your device\'s copy command.')}
+}
+document.querySelectorAll('.cp').forEach(b=>b.addEventListener('click',copy));
+
+const note=document.getElementById('note');
+function openNote(){if(matchMedia('(min-width:1100px)').matches)return;note.classList.add('open');document.body.classList.add('lock');document.getElementById('close').focus()}
+function closeNote(){note.classList.remove('open');document.body.classList.remove('lock')}
+document.getElementById('open').addEventListener('click',openNote);
+document.getElementById('close').addEventListener('click',()=>{closeNote();document.getElementById('open').focus()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&note.classList.contains('open'))closeNote()});
+matchMedia('(min-width:1100px)').addEventListener('change',e=>{if(e.matches)closeNote()});
+
+let armed=null;
+document.querySelectorAll('.clr').forEach(c=>c.addEventListener('click',()=>{
+ if(armed!==c){armed=c;c.textContent='Tap again to clear';setTimeout(()=>{if(armed===c)armed=null;c.textContent='Clear all'},3000);return}
+ armed=null;c.textContent='Clear all';
+ S={f:{},r:{},man:{},omit:omitEl.checked,closed:[]};fix();render();compute();save();refresh();say('All fields cleared.');
+}));
+
+render();compute();refresh();
+
+const $=id=>document.getElementById(id);
+function fbText(){
+ const d=new Date(),ds=`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`;
+ const r=(document.querySelector('input[name=fbr]:checked')||{}).value||'';
+ const L=[['日期',ds],['身分',$('fb-role').value],['整體評分',r?r+' / 5':''],['最有幫助的部分',$('fb-good').value],['不清楚或卡住的地方',$('fb-hard').value],['希望改進或新增',$('fb-more').value],['稱呼',$('fb-name').value]];
+ return '【AKI 用藥評估｜學員回饋】\n'+L.filter(x=>String(x[1]).trim()).map(x=>`${x[0]}：${String(x[1]).trim()}`).join('\n');
+}
+const fbSay=t=>{$('fbmsg').textContent=t;setTimeout(()=>{if($('fbmsg').textContent===t)$('fbmsg').textContent=''},5000)};
+$('fb-copy').addEventListener('click',async()=>{
+ const filled=['fb-good','fb-hard','fb-more'].some(i=>$(i).value.trim())||document.querySelector('input[name=fbr]:checked');
+ if(!filled){fbSay('請至少給個評分或寫一句意見。');return}
+ const t=fbText();
+ try{await navigator.clipboard.writeText(t);$('fb-pre').hidden=true;fbSay('已複製，請用 LINE 或 email 傳給鄭湜玄藥師。')}
+ catch(e){const pr=$('fb-pre');pr.textContent=t;pr.hidden=false;const rg=document.createRange();rg.selectNodeContents(pr);const sl=getSelection();sl.removeAllRanges();sl.addRange(rg);fbSay('無法自動複製，文字已選取，請手動複製。')}
+});
+$('fb-reset').addEventListener('click',()=>{['fb-role','fb-good','fb-hard','fb-more','fb-name'].forEach(i=>$(i).value='');document.querySelectorAll('input[name=fbr]').forEach(x=>x.checked=false);$('fb-pre').hidden=true;fbSay('已清空。')});
+
+const kb=document.getElementById('kb'),kimg=document.getElementById('kimg'),bub=document.getElementById('bub');
+const TIPS=['合併使用多個腎毒性藥物時，風險會疊加，記得逐一檢視。','用 vancomycin 或 aminoglycoside 時，別忘了安排 TDM 和採血時間。','腎功能恢復期常被忽略：之前減量的藥，記得評估要不要回升。','有些藥是代謝物會蓄積，光看原藥的腎排除比例還不夠。','填完按 Copy，就能把紀錄貼回病歷。','用完有想法嗎？到最下面的「學員回饋」告訴老師吧！','請只輸入去識別化的資料喔。'];
+let ti=0,ht=null,lastK='';
+function say2(pose,msg){
+ kimg.src='kidney/'+pose+'.webp';
+ bub.innerHTML='<b>小腎</b>';bub.appendChild(document.createTextNode(msg));
+ bub.classList.add('on');kb.classList.remove('hop');void kb.offsetWidth;kb.classList.add('hop');
+ clearTimeout(ht);ht=setTimeout(()=>{bub.classList.remove('on');kimg.src='kidney/ok.webp'},7000);
+}
+function ctx(){
+ const f=S.f,ratio=num(f.ratio);
+ if(f.scrs==='Non-steady state'&&val(f.crcl))return['ns','bad','SCr 還在變動，C-G 算出的 CrCl 只能當參考，劑量判斷要保守，也記得在紀錄中寫明。'];
+ if(f.ph2==='Worsening')return['wo','bad','腎功能還在惡化，留意會蓄積的藥物和 TDM 時機。'];
+ if(f.ph2==='Recovering')return['re','good','腎功能正在恢復！檢查之前減量的藥，看看是否需要回升劑量。'];
+ if(ratio!=null&&ratio>=2)return['r2','bad','Peak SCr 已經是 baseline 的 '+ratio+' 倍，記得把可能的腎毒性藥物逐一檢視。'];
+ return null;
+}
+document.addEventListener('change',()=>{const c=ctx();const k=c?c[0]:'';if(c&&k!==lastK)say2(c[1],c[2]);lastK=k});
+const POSES=['good','ok','bad'],POKE=['哎唷，別一直戳我啦～','我要頭暈了……','再戳我就要尿蛋白了！','好啦好啦，我在聽！'];
+let taps=[],pi=0,pk=0;
+kb.addEventListener('click',()=>{
+ const now=Date.now();taps=taps.filter(t=>now-t<1500);taps.push(now);
+ if(taps.length>=4){say2('bad',POKE[pk++%POKE.length]);return}
+ const c=ctx();if(c&&ti%3===0){ti++;say2(c[1],c[2]);return}
+ say2(POSES[pi++%3],TIPS[ti++%TIPS.length]);
+});
+bub.addEventListener('click',()=>{bub.classList.remove('on');kimg.src='kidney/ok.webp'});
+lastK=(ctx()||[''])[0];
+let seen=false;try{seen=localStorage.getItem('aki-kid-hi')==='1';localStorage.setItem('aki-kid-hi','1')}catch(e){}
+if(!seen)setTimeout(()=>say2('good','嗨，我是小腎！填表時我會在這裡提醒你，點我就能看小提醒。'),600);
+}
+</script>
+</body>
+</html>
