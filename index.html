@@ -454,7 +454,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-16a';
+const APP_VER='2026-12-16b';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -6987,10 +6987,158 @@ function previewChemo(txt){
     const n=mergeChemo(p,L);p.updatedAt=new Date().toISOString();closePaste();S.archive=null;S.selId=p.id;S.tab='chemo';markDirty();renderList();renderMain();
     toast(`${isNew?'已新增病患並':'已'}加入化療紀錄 ${n} 列${L.length-n?`（${L.length-n} 列重複略過）`:''}`);};
 }
+
+/* ===== 化療藥物知識卡（摘要自院內資料庫 Lexidrug 專論，中文自行改寫；非病人判讀） ===== */
+const CHEMO_SRC='Lexidrug（院內資料庫）';
+const CHEMO_KB=[
+ {k:'cisplatin',re:/cisplatin/i,n:'Cisplatin',cls:'鉑類（烷化劑）',emet:'高（>90%）',ves:'高濃度（>0.4 mg/mL）為起疱性',upd:'2026-11-20',
+  box:['骨髓抑制','嚴重噁心嘔吐','腎毒性（與劑量相關、會累積）','周邊神經病變（療程越多越重）'],
+  watch:['CBC：開始前與每次療程前','Cr、BUN、CrCl','Na、K、Mg、Ca','聽力（成人可考慮聽力檢查）、神經學檢查'],
+  admin:['給藥前要水化，給藥後 24 小時維持足夠水分與尿量','不可快速 IV push；不可使用含鋁的針具或管路','稀釋液需含氯（NS 等），不可用 D5W','每療程 >100 mg/m² 很少見，需與醫師確認；注意與 Carboplatin 名稱相近'],
+  tox:['腎毒性：AKI、低 Mg、低 K、低 Na','耳毒性：高頻聽力喪失、耳鳴','周邊神經病變','骨髓抑制、噁心嘔吐'],
+  renal:'根治性：CrCl ≥60 不調；50–59 給 75%；40–49 給 50%；<40 不建議。緩和性：50–59 給 75%；<50 不建議。CRRT／PIRRT 不建議。',
+  liver:'不需調整（非酵素代謝、主要經腎排除）。',nadir:{plt:[18,23],note:'血小板低點約 D18–23'}},
+ {k:'etoposide',re:/etoposide/i,n:'Etoposide',cls:'Topoisomerase II 抑制劑',emet:'低（IV 10–30%）',ves:'刺激性',upd:'2026-12-15',
+  box:['嚴重骨髓抑制：ANC <500 或 PLT <50,000 時不給'],
+  watch:['CBC（含分類）：開始前、每次療程前','肝功能（Bili、ALT、AST）、Albumin','腎功能','血壓、輸注反應'],
+  admin:['一般劑量至少輸注 30–60 分鐘，太快易低血壓','濃度 0.2–0.4 mg/mL，>0.4 易沉澱','含 polysorbate 80，建議用非 PVC 管路'],
+  tox:['骨髓抑制（劑量限制毒性）','過敏／輸注反應、低血壓','掉髮、噁心嘔吐','續發性白血病'],
+  renal:'CrCl >50 不調；15–50 給 75%；<15 給 50%；HD 起始 50%。',
+  liver:'Albumin 低時游離藥物增加、毒性上升；膽紅素高合併腎功能差時會蓄積。',nadir:{anc:[7,14],plt:[9,16],rec:20,note:'顆粒球低點 D7–14、血小板 D9–16，約 D20 恢復'}},
+ {k:'oxaliplatin',re:/oxaliplatin/i,n:'Oxaliplatin',cls:'鉑類（烷化劑）',emet:'中（30–90%）',ves:'刺激性，具起疱特性',upd:'2026-11-19',
+  box:[],
+  watch:['CBC、Cr、ALT／AST／Bili：每次療程前','K、Mg','併用口服抗凝血劑時監測 INR','QT 風險者做 ECG'],
+  admin:['輸注 2 小時；出現急性毒性可延長到 6 小時','併用其他藥物前先用 D5W 沖管','給藥中與之後數小時避免冰塊、冷飲、受寒（會加重急性神經症狀）','不可使用含鋁的器具'],
+  tox:['周邊神經病變（約 76%）：急性遇冷誘發型與累積持續型','腹瀉、噁心嘔吐','骨髓抑制（血小板）、肝指數上升','過敏（立即型與延遲型）'],
+  renal:'CrCl ≥30 不調；20–29 給 75–100%；<20 給 75%。',liver:'不需調整。'},
+ {k:'irinotecan',re:/irinotecan/i,n:'Irinotecan',cls:'Topoisomerase I 抑制劑',emet:'中（30–90%）',ves:'刺激性',upd:'2026-11-19',
+  box:[],
+  watch:['每劑前 CBC','Bili；嚴重腹瀉時看電解質','排便次數與水分狀態','膽鹼性症狀、肺部症狀'],
+  admin:['通常輸注 90 分鐘','給藥前 30 分鐘給 Dexamethasone＋5-HT3 拮抗劑','膽鹼性症狀（流涎、流鼻水、盜汗、腹絞痛、早發腹瀉）可給 Atropine 0.25–1 mg IV／SC','晚發腹瀉用 Loperamide，病人需備藥'],
+  tox:['腹瀉：早發（膽鹼性，24 小時內）與晚發（可能致命）','骨髓抑制（嗜中性球低下）','UGT1A1*28／*6 同型合子：嚴重嗜中性球低下風險高','肺毒性'],
+  renal:'CrCl ≥60 不調；30–59 可考慮 75–100% 起始；<30 可考慮 50–66% 起始。',
+  liver:'Bili <1.5×ULN：100%；1.5–3×ULN：減量（約 50–75%）；>3×ULN：不建議。'},
+ {k:'fluorouracil',re:/fluorouracil|5-?fu\b/i,n:'5-FU（Fluorouracil）',cls:'抗代謝藥（嘧啶類似物）',emet:'低（10–30%）',ves:'刺激性',upd:'2026-12-15',
+  box:[],
+  watch:['開始前檢測 DPYD 基因變異（除非需立即治療）','CBC：每次療程前','腎、肝功能；併用 Warfarin 時監測 INR','手足症候群、胸痛（心毒性）、口腔炎、腹瀉、意識變化（高血氨腦病變）'],
+  admin:['依方案 IV push／bolus 或持續輸注','Bolus 給藥時含冰塊 30 分鐘預防口腔黏膜炎'],
+  tox:['DPD 缺乏者：早發且嚴重的黏膜炎、腹瀉、嗜中性球低下','心毒性（冠狀動脈痙攣、胸痛）','手足症候群、口腔炎、腹瀉','高血氨腦病變；過量或嚴重毒性有解毒劑 Uridine triacetate'],
+  renal:'不需調整；eGFR <30 注意高血氨腦病變。',liver:'不需調整。'},
+ {k:'leucovorin',re:/folinate|leucovorin|levoleucovorin/i,n:'Calcium Folinate（Leucovorin）',cls:'葉酸衍生物（增強 5-FU，本身不是化療藥）',emet:'—',ves:'—',upd:'2026-12-15',
+  box:[],
+  watch:['與 5-FU 同：CBC、肝功能等'],
+  admin:['在 5-FU 之前給','因含鈣，速率不可 >160 mg/min','不可與其他藥物同一條管路'],
+  tox:['與 5-FU 併用時加重口腔炎、腹瀉、噁心嘔吐','過敏'],
+  renal:'仿單無調整。',liver:'仿單無調整。'},
+ {k:'mitomycin',re:/mitomycin/i,n:'Mitomycin C',cls:'抗腫瘤抗生素（DNA 交聯）',emet:'低（10–30%）',ves:'強起疱性',upd:'2026-11-17',
+  box:['骨髓抑制（血小板、白血球）最常見也最嚴重','溶血性尿毒症候群（HUS），多與劑量 ≥60 mg 有關'],
+  watch:['CBC：治療中及停藥後至少 8 週','Cr','肺功能','HUS 徵象（貧血、血小板低、Cr 上升）'],
+  admin:['經順暢的 NS 管路緩慢 IV push','強起疱性，建議中心靜脈'],
+  tox:['延遲且累積的骨髓抑制','HUS','肺毒性（周術期 FiO2 >50% 曾發生 ARDS）','心衰竭'],
+  renal:'仿單：Cr >1.7 mg/dL 避免；GFR <30 不建議。',liver:'重度肝功能不全可考慮 50%。',nadir:{note:'白血球與血小板低點約第 4 週（可晚到第 8 週），10 週內恢復'}},
+ {k:'carboplatin',re:/carboplatin/i,n:'Carboplatin',cls:'鉑類（烷化劑）',emet:'AUC ≥4 高（>90%）；<4 中',ves:'刺激性',upd:'2026-12-15',
+  box:['骨髓抑制','嘔吐','過敏反應'],
+  watch:['CBC（含分類、血小板）','Na、K、Mg、Ca','Cr、BUN、CrCl','肝功能、過敏徵象'],
+  admin:['至少輸注 15 分鐘（常 15–60 分鐘）','不可使用含鋁的器具','與 Paclitaxel／Docetaxel 併用時，先給 taxane 再給鉑類','劑量常用 Calvert 公式：mg ＝ 目標 AUC ×（GFR＋25）'],
+  tox:['骨髓抑制（血小板低下明顯）','低 Mg、低 K、低 Na、低 Ca','過敏（多次療程後較常見）','神經毒性、耳毒性'],
+  renal:'以 Calvert 公式依 GFR 計算。若用 mg/m²：CrCl 41–59 起始 250 mg/m²；16–40 起始 200 mg/m²。',liver:'不需調整。'},
+ {k:'paclitaxel',re:/paclitaxel/i,n:'Paclitaxel',cls:'紫杉醇類（微管抑制）',emet:'低（10–30%）',ves:'刺激性，具起疱特性',upd:'2026-11-19',
+  box:[],
+  watch:['CBC：頻繁','肝、腎功能','輸注第一小時的生命徵象','周邊神經病變'],
+  admin:['輸注 3 或 24 小時（部分方案 1 小時）','需 0.22 µm 線上過濾、非 PVC 管路','前置用藥預防過敏：Dexamethasone、Diphenhydramine、H2 阻斷劑','與鉑類併用時先給 Paclitaxel'],
+  tox:['骨髓抑制（嗜中性球低下）','過敏（立即型與延遲型）','周邊神經病變','低血壓、心搏過緩、掉髮'],
+  renal:'不需調整。',liver:'轉胺酶 <10×ULN 且 Bili ≤1.25×ULN 不調；Bili 1.25–2× 約 75%；2–5× 約 50%；轉胺酶 ≥10× 或 Bili >5× 避免。'},
+ {k:'docetaxel',re:/docetaxel/i,n:'Docetaxel',cls:'紫杉醇類（微管抑制）',emet:'低（10–30%）',ves:'刺激性，具起疱特性',upd:'2026-12-15',
+  box:[],
+  watch:['CBC：每次療程前','肝功能（Bili、ALT、AST、ALP）：每次療程前','腎功能','第 1、2 次輸注注意過敏'],
+  admin:['輸注 1 小時，用非 DEHP 管路','給藥前一天起口服類固醇共 3 天（如 Dexamethasone 8 mg BID）預防過敏與體液滯留','製劑含酒精'],
+  tox:['嗜中性球低下（劑量限制毒性）','體液滯留：胸水、腹水、水腫','皮膚、指甲變化；掉髮（可能永久）','神經感覺症狀'],
+  renal:'不需調整。',liver:'AST／ALT >1.5–5×ULN 且 ALP >2.5–5×（Bili 正常）約 75%；AST／ALT >5–10× 約 50%；>10× 或 ALP >6× 或 Bili >1.5×ULN 一般不建議。'},
+ {k:'gemcitabine',re:/gemcitabine/i,n:'Gemcitabine',cls:'抗代謝藥（核苷類似物）',emet:'低（10–30%）',ves:'刺激性',upd:'2026-12-12',
+  box:[],
+  watch:['CBC：每劑前','肝功能（Bili 高時至少每週）','Cr、BUN','與 Cisplatin 併用時看 K、Mg、Ca；肺功能'],
+  admin:['輸注 30 分鐘；延長 >60 分鐘或比每週更頻繁會增加毒性'],
+  tox:['骨髓抑制','肺毒性、肝毒性','毛細血管滲漏症候群、PRES','放射回憶反應'],
+  renal:'不需調整；CrCl <30 血液毒性風險較高。',liver:'總 Bili <1.6 mg/dL 不調；≥1.6 可起始 800 mg/m² 或 80%。'}
+];
+const chemoKB=name=>CHEMO_KB.find(x=>x.re.test(name))||null;
+const CHEMO_REG=[[['Cisplatin','Etoposide'],'EP（Etoposide＋cisPlatin）',21],[['Carboplatin','Etoposide'],'Carboplatin＋Etoposide',21],
+ [['5-FU','Calcium Folinate','Oxaliplatin'],'FOLFOX',14],[['5-FU','Calcium Folinate','Irinotecan'],'FOLFIRI',14],[['5-FU','Calcium Folinate','Irinotecan','Oxaliplatin'],'FOLFIRINOX',14],
+ [['Cisplatin','Gemcitabine'],'GC（Gemcitabine＋Cisplatin）',21],[['Carboplatin','Gemcitabine'],'Gemcitabine＋Carboplatin',21],[['Carboplatin','Paclitaxel'],'PC（Paclitaxel＋Carboplatin）',21],
+ [['5-FU','Cisplatin'],'PF（Cisplatin＋5-FU）',21],[['5-FU','Cisplatin','Docetaxel'],'DCF／TPF',21],[['5-FU','Mitomycin C'],'5-FU＋Mitomycin',28]];
+const cBase=n=>n.replace(/ (bolus|CI)$/,'');
+function chemoRegimen(c){const s=[...new Set(c.drugs.map(x=>cBase(x.name)))].sort();const r=CHEMO_REG.find(([d])=>d.slice().sort().join('+')===s.join('+'));return r?{name:r[1],len:r[2]}:{name:null,len:21};}
+const CHEMO_PAL=[['#EEEDFE','#3C3489','#7F77DD'],['#E1F5EE','#085041','#1D9E75'],['#FAECE7','#712B13','#D85A30'],['#E6F1FB','#0C447C','#378ADD'],['#FBEAF0','#72243E','#D4537E']];
+function chemoVisual(p,cyc){
+  const today=ymd(new Date());const last=cyc[cyc.length-1];
+  // 給法分組（同一組合＋mg/m²＝同色）
+  const sigOf=c=>c.drugs.map(x=>`${x.name}:${x.m2txt||cFix(x.dailyMg||0)}:${x.dTxt}`).sort().join('+');
+  const groups=[];cyc.forEach(c=>{const s=sigOf(c);let g=groups.find(x=>x.s===s);if(!g){g={s,c0:c,i:groups.length};groups.push(g);}c._g=g;});
+  const t0=Date.parse(cyc[0].d1),lastEnd=c=>c.dates[c.dates.length-1];
+  let tEnd=Date.parse(lastEnd(last))+864e5*7;const tToday=Date.parse(today);const showToday=tToday>=t0&&tToday-Date.parse(last.d1)<864e5*120;if(showToday)tEnd=Math.max(tEnd,tToday+864e5*5);
+  const W=680,L=16,R=16,X=t=>L+(t-t0)/(tEnd-t0)*(W-L-R);
+  let svg=`<svg viewBox="0 0 ${W} 122" width="100%" role="img" style="max-width:100%"><line x1="${L}" y1="62" x2="${W-R}" y2="62" stroke="#ccc"/>`;
+  // 月份刻度
+  const d=new Date(t0);d.setDate(1);d.setMonth(d.getMonth()+1);let mPrev=-1;
+  for(;+d<=tEnd;d.setMonth(d.getMonth()+1)){const x=X(+d);if(x-mPrev<34)continue;mPrev=x;svg+=`<line x1="${x}" y1="58" x2="${x}" y2="66" stroke="#bbb"/><text x="${x}" y="92" font-size="11" fill="#888" text-anchor="middle">${d.getMonth()===0?d.getFullYear()+'/':''}${d.getMonth()+1}月</text>`;}
+  cyc.forEach((c,i)=>{const pc=CHEMO_PAL[c._g.i%CHEMO_PAL.length],x1=X(Date.parse(c.d1)),x2=Math.max(x1+7,X(Date.parse(lastEnd(c))+864e5));
+    svg+=`<rect x="${x1}" y="48" width="${x2-x1}" height="28" rx="3" fill="${pc[0]}" stroke="${pc[2]}"><title>C${c.no} ${c.d1}</title></rect><text x="${x1}" y="42" font-size="11" fill="${pc[1]}">C${c.no}</text>`;
+    if(i&&cyc.length<=12){const xp=X(Date.parse(cyc[i-1].d1)),xm=(xp+x1)/2;if(x1-xp>40)svg+=`<text x="${xm}" y="114" font-size="11" fill="#555" text-anchor="middle">↔ ${c.gap} 天</text>`;}});
+  let todayTxt='';
+  if(showToday){const x=X(tToday),dn=cDays(last.d1,today)+1;todayTxt=`今天＝C${last.no} D${dn}`;svg+=`<line x1="${x}" y1="30" x2="${x}" y2="80" stroke="#D85A30" stroke-width="1.5" stroke-dasharray="3 3"/><text x="${Math.min(x,W-90)}" y="20" font-size="11" fill="#993C1D">${todayTxt}</text>`;}
+  svg+='</svg>';
+  const legend=groups.map(g=>{const pc=CHEMO_PAL[g.i%CHEMO_PAL.length],r=chemoRegimen(g.c0);return `<span class="tag" style="background:${pc[0]};color:${pc[1]};border:1px solid ${pc[2]};margin:2px 4px 2px 0">${r.name?esc(r.name)+'：':''}${g.c0.drugs.map(x=>`${esc(x.name)} ${x.m2txt?x.m2txt+' mg/m²':cFix(x.dailyMg||0)+' mg'} ${x.dTxt}`).join('＋')}</span>`;}).join('');
+  let h=`<div class="card"><h3>① 療程時間軸 <span class="small mute">共 ${cyc.length} 個 cycle；同色＝同一給法</span></h3>${svg}<div class="small" style="margin-top:4px">${legend}</div></div>`;
+  // ② 方案與藥物卡（最近一個 cycle）
+  const reg=chemoRegimen(last);
+  const byBase={};last.drugs.forEach(x=>{const b=cBase(x.name);(byBase[b]=byBase[b]||[]).push(x);});
+  const cum=name=>cyc.reduce((a,c)=>{c.drugs.filter(y=>cBase(y.name)===name).forEach(y=>{a.mg+=y.mg;a.m2+=y.m2;});return a;},{mg:0,m2:0});
+  const li=a=>a.map(t=>`<li>${esc(t)}</li>`).join('');
+  const cards=Object.keys(byBase).sort().map(b=>{const xs=byBase[b],kb=chemoKB(b),cu=cum(b);
+    const line=xs.map(x=>`${xs.length>1?esc(x.name.replace(b,'').trim())+'：':''}${x.m2txt?x.m2txt+' mg/m²（'+cFix(x.dailyMg||0)+' mg）':cFix(x.dailyMg||0)+' mg'} ${x.dTxt}${x.pct!=null?`・實際／理論 <b>${Math.round(x.pct)}%</b>`:''}`).join('<br>');
+    if(!kb)return `<div class="card" style="margin:0"><b>${esc(b)}</b><div class="small" style="margin:4px 0">${line}<br>累積 ${cFix(cu.mg)} mg${cu.m2?`（${cFix(cu.m2)} mg/m²）`:''}</div><div class="small mute">平台內尚未建入這個藥的資料，把院內資料庫專論貼給我即可補上。</div></div>`;
+    return `<div class="card" style="margin:0"><div style="display:flex;justify-content:space-between;gap:6px;align-items:flex-start"><b>${esc(kb.n)}</b><span class="tag" style="white-space:normal;text-align:right">${esc(kb.cls)}</span></div>
+      <div class="small" style="margin:4px 0 6px">${line}<br>累積 ${cFix(cu.mg)} mg${cu.m2?`（${cFix(cu.m2)} mg/m²）`:''}</div>
+      <div class="small" style="margin-bottom:4px"><span class="tag">致吐 ${esc(kb.emet)}</span> <span class="tag">外滲：${esc(kb.ves)}</span></div>
+      ${kb.box.length?`<div class="small" style="background:#FCEBEB;color:#791F1F;border-radius:6px;padding:4px 8px;margin:4px 0"><b>黑框警語</b>：${kb.box.map(esc).join('；')}</div>`:''}
+      <div class="small"><b>要追</b><ul style="margin:2px 0 4px 18px;padding:0">${li(kb.watch)}</ul><b>給藥注意</b><ul style="margin:2px 0 4px 18px;padding:0">${li(kb.admin)}</ul><b>主要毒性</b><ul style="margin:2px 0 4px 18px;padding:0">${li(kb.tox)}</ul></div>
+      <details class="small"><summary style="cursor:pointer">腎／肝功能調整${kb.nadir&&kb.nadir.note?'、血球最低點':''}</summary><div style="margin-top:4px"><b>腎</b>：${esc(kb.renal)}<br><b>肝</b>：${esc(kb.liver)}${kb.nadir&&kb.nadir.note?`<br><b>最低點</b>：${esc(kb.nadir.note)}`:''}</div></details>
+      <div class="small mute" style="margin-top:6px">來源：${CHEMO_SRC}，專論更新 ${esc(kb.upd)}；中文為摘要改寫，用藥以原文與處方為準</div></div>`;}).join('');
+  h+=`<div class="card"><h3>② 目前方案（C${last.no}，${esc(last.d1)}）　<span class="tag" style="font-size:13px">${reg.name?esc(reg.name):'未對應常見方案名稱'}</span></h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">${cards}</div>
+    <div class="small mute" style="margin-top:6px">藥物卡是藥品本身的一般資料，不是對這位病人的判讀。</div></div>`;
+  // ③ 單一 cycle 日曆
+  const maxDay=Math.max(...last.drugs.flatMap(x=>x.days),1);let N=Math.max(reg.len,maxDay);
+  const todayD=cDays(last.d1,today)+1;const inWin=todayD>=1&&todayD<=N;
+  const kbs=Object.keys(byBase).map(chemoKB).filter(Boolean);const nd=kbs.find(k=>k.nadir&&k.nadir.anc);const pn=kbs.find(k=>k.nadir&&k.nadir.plt);
+  const cell=(a,b,txt,bg,fg)=>`<div title="${txt}" style="grid-column:${a+1}/${b+2};background:${bg};color:${fg};border-radius:4px;padding:2px 4px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${txt}</div>`;
+  const gcols=`display:grid;grid-template-columns:92px repeat(${N},minmax(0,1fr));gap:2px;align-items:center`;const lab0=t=>`<div style="grid-column:1;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${t}">${t}</div>`;
+  let cal=`<div style="${gcols};font-size:11px;color:#888;text-align:center"><span style="text-align:left">Day</span>${Array.from({length:N},(_,i)=>`<span style="${inWin&&i+1===todayD?'color:#993C1D;font-weight:700;border-bottom:2px solid #D85A30':''}">${i+1}</span>`).join('')}</div>`;
+  Object.keys(byBase).sort().forEach((b,bi)=>{const pc=CHEMO_PAL[(bi+3)%CHEMO_PAL.length];const days=[...new Set(byBase[b].flatMap(x=>x.days))].sort((a,c)=>a-c);
+    let row='';let s=null,prev=null;days.concat([1e9]).forEach(dn=>{if(s==null){s=dn;prev=dn;return;}if(dn===prev+1){prev=dn;return;}row+=cell(s,prev,'&nbsp;',pc[2],pc[1]);s=dn;prev=dn;});
+    cal+=`<div style="${gcols};margin-top:2px">${lab0(esc(b))}${row}</div>`;});
+  if(nd&&nd.nadir.anc[0]<=N)cal+=`<div style="${gcols};margin-top:2px">${lab0('顆粒球低點')}${cell(nd.nadir.anc[0],Math.min(N,nd.nadir.anc[1]),`D${nd.nadir.anc[0]}–${nd.nadir.anc[1]}（${esc(nd.n)}）`,'#FAEEDA','#633806')}</div>`;
+  if(pn&&pn.nadir.plt[0]<=N)cal+=`<div style="${gcols};margin-top:2px">${lab0('血小板低點')}${cell(pn.nadir.plt[0],Math.min(N,pn.nadir.plt[1]),`D${pn.nadir.plt[0]}–${pn.nadir.plt[1]}（${esc(pn.n)}）`,'#FAEEDA','#633806')}</div>`;
+  // 抽血日
+  const end=cAdd(last.d1,N-1);const draw=new Set();['72A001','72I001','72-333'].forEach(code=>chemoLabVals(p,code,last.d1,end).forEach(v=>draw.add(cDays(last.d1,`${v.sk.slice(0,4)}-${v.sk.slice(4,6)}-${v.sk.slice(6,8)}`)+1)));
+  cal+=`<div style="${gcols};margin-top:4px;text-align:center;font-size:11px">${lab0('抽血')}${Array.from({length:N},(_,i)=>draw.has(i+1)?'<span title="有 CBC 或 Cr" style="color:#185FA5">●</span>':'<span></span>').join('')}</div>`;
+  const lab=chemoLabs(p,last);const otherNad=kbs.filter(k=>k.nadir&&k.nadir.note&&!k.nadir.anc&&!k.nadir.plt);
+  const metric=(t,v)=>`<div style="background:var(--soft,#f4f5f7);border-radius:8px;padding:6px 10px"><div class="small mute">${t}</div><div style="font-weight:600">${v||'<span class="mute">—</span>'}</div></div>`;
+  h+=`<div class="card"><h3>③ C${last.no} 日曆 <span class="small mute">${N} 天${reg.len&&reg.name?`（${esc(reg.name)} 常見週期）`:''}；● 有抽血</span></h3>
+    <div style="overflow-x:auto"><div style="min-width:${92+N*18}px">${cal}</div></div>
+    ${otherNad.length?`<div class="small mute" style="margin-top:4px">${otherNad.map(k=>`${esc(k.n)}：${esc(k.nadir.note)}`).join('；')}</div>`:''}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:8px">
+      ${metric('D1 前 7 天內（Cr、K、Mg、WBC、ANC、PLT）',lab.pre.join('　'))}${metric('D7–D15 最低值',lab.nad.join('　'))}${metric('D1–D15 Cr 最高',lab.crMax?`${lab.crMax.n}<span class="mute small">（${cSkD(lab.crMax.sk,last.d1)}）</span>`:'')}</div>
+    ${inWin?'':`<div class="small mute" style="margin-top:4px">今天是 D${todayD}，已超過這個 cycle 的 ${N} 天。</div>`}</div>`;
+  return h;
+}
 function renderChemo(p,ro){
   const C=chemoStore(p),cyc=chemoCycles(p);
   let h=`<div class="row" style="margin-bottom:10px">${ro?'':'<button class="pri" id="btnChemoPaste">📋 貼上化療給藥流程</button>'}<button id="btnChemoCopy" ${cyc.length?'':'disabled'}>複製化療摘要</button></div>`;
   if(!cyc.length)return h+'<div class="todo">還沒有化療紀錄。把 HIS 化療給藥流程表（含表頭：Days、給藥日期、SEQO、給藥流程…）整段貼上即可，一次一個 cycle 也可以，重複的列會自動略過。</div>';
+  h+=chemoVisual(p,cyc);
+  const dk='chemo-detail',dOpen=(S.labUI.fold||{})[dk]!=null?!!S.labUI.fold[dk]:false;
+  h+=`<details class="dfold" data-fold="${dk}" ${dOpen?'open':''}><summary class="card" style="cursor:pointer;margin-bottom:8px"><b>④ 詳細數字</b> <span class="small mute">療程總表、每個 cycle 逐日明細、醫囑單 BSA</span></summary>`;
   const names=[...new Set(cyc.flatMap(c=>c.drugs.map(x=>x.name)))].sort();
   const pct=x=>x.pct!=null?`${Math.round(x.pct)}%`:'—';
   h+=`<div class="card"><h3>療程總表 <span class="small mute">共 ${cyc.length} 個 cycle・只列依 mg/m²／mg/kg 給藥或化療藥名的品項・相隔超過 7 天切成新 cycle</span></h3>
@@ -7027,6 +7175,7 @@ function renderChemo(p,ro){
   });
   const sh=chemoSheetInfo(p);
   if(sh.length)h+=`<div class="card"><h3>醫囑單 Cycle 資料</h3>${sh.map(s=>`<div class="kv"><span class="k">${cMD(s.date)}</span><span class="small">BSA ${s.bsa} m²${s.ht?`・身高 ${s.ht}`:''}${s.wt?`・體重 ${s.wt}`:''}${s.ae.length?`<br><span class="mute">前次化療副作用：</span>${s.ae.map(a=>`${esc(a.n)} Gr.${a.g}`).join('、')}`:''}</span></div>`).join('')}</div>`;
+  h+='</details>';
   return h;}
 function chemoText(p){const cyc=chemoCycles(p);if(!cyc.length)return '';const names=[...new Set(cyc.flatMap(c=>c.drugs.map(x=>x.name)))];
   const lines=cyc.map(c=>`C${c.no} ${c.d1}${c.gap!=null?`（間隔 ${c.gap} 天）`:''}：`+c.drugs.map(x=>`${x.name} ${x.m2txt?x.m2txt+' mg/m² ':''}${x.dailyMg!=null?cFix(x.dailyMg)+' mg ':''}${x.dTxt}${x.pct!=null?`（${Math.round(x.pct)}%，BSA ${c.bsa}）`:''}`).join(' + ')+(c.changed?' [給法改變]':''));
