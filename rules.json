@@ -1,6 +1,6 @@
 {
- "version": "2026-12-01b",
- "updated": "2026-12-01",
+ "version": "2026-12-16a",
+ "updated": "2026-12-16",
  "rules": [
   {
    "id": "dexmedetomidine",
@@ -1946,10 +1946,10 @@
      "unit": "mcg/kg/min",
      "ranges": [
       {
-       "ind": "血流動力學支持",
+       "ind": "血流動力學支持（嬰兒、兒童、青少年）",
        "min": 2,
        "max": 20,
-       "text": "以 5–10 遞增；兒童偏好低劑量端（強心為主）。"
+       "text": "IV 或 IO 連續輸注；以 5–10 mcg/kg/min 逐步調整至效果。偏好低劑量端：低劑量以強心為主，高劑量以血管收縮為主。"
       }
      ],
      "primary": 0,
@@ -1957,19 +1957,85 @@
       {
        "gt": 20,
        "level": "warn",
-       "text": "超過 Lexidrug 兒科 20 mcg/kg/min。"
+       "text": "超過 Lexidrug 兒科上限 20 mcg/kg/min。"
       }
      ]
     },
     "notes": [
      "不宜再以「低劑量護腎」為目的使用。",
-     "成人敗血性休克已不作首選。"
+     "成人敗血性休克已不作首選。",
+     "常用濃度 800、1,600、3,200 mcg/mL（ASHP 兒科標準濃度，有預混品）；稀釋最高 3,200 mcg/mL（文獻曾用到 6,000）。",
+     "經中心靜脈給藥；不建議經臍動脈導管。暫無中心靜脈時可短期經大靜脈周邊或 IO，用較稀濃度或加載體輸液；中心路徑建立後，等新路徑起效再停周邊。",
+     "不可與 sodium bicarbonate 等鹼性溶液同一條管路（會失去活性）。",
+     "不可驟停，逐步調降速率。",
+     "兒童為非線性動力學：調整劑量後約 1 小時才達穩定（成人約 20 分鐘）。",
+     "使用前與使用中矯正低血鉀、低血鎂（降低心律不整風險）。",
+     "禁忌：嗜鉻細胞瘤。",
+     "監測：血壓、ECG、心跳、CVP、MAP、尿量、皮膚顏色與溫度。"
     ],
     "source": [
      {
       "ref": "Lexicomp (UpToDate Lexidrug) Pediatric and Neonatal — Dopamine",
       "sections": "JC 核對（《兒科常用藥物劑量整理》Lexidrug 核對結果）",
       "addedAt": "2026-11-12",
+      "by": "JC"
+     },
+     {
+      "ref": "Lexicomp (UpToDate Lexidrug) Pediatric and Neonatal — Dopamine（Last Updated 11/19/26）",
+      "sections": "Dosing: Neonatal; Pediatric; Usual Infusion Concentrations; Preparation/Administration: Pediatric; Contraindications; Warnings; Monitoring; Pharmacokinetics",
+      "addedAt": "2026-12-16",
+      "by": "JC"
+     }
+    ],
+    "info": {
+     "up": "2026-11-19",
+     "times": [
+      "5 min 內",
+      "—",
+      "< 10 min"
+     ],
+     "tnote": "成人資料；兒童調整後約 1 小時才穩定",
+     "bp": "增加心搏過速與心室性心律不整風險；增加心肌耗氧。",
+     "prep": "稀釋於 NS、D5W、D5NS、D5½NS、LR、D5LR，最高 3,200 mcg/mL；用輸液幫浦。Vesicant：外滲時停止輸注、不要沖管、回抽、抬高、乾熱敷，給 phentolamine（或替代解毒劑）。不可與鹼性溶液同管。",
+     "alert": "兒科偏好低劑量端；調整劑量後約 1 小時才達穩定。"
+    }
+   },
+   "neo": {
+    "infusion": {
+     "unit": "mcg/kg/min",
+     "ranges": [
+      {
+       "ind": "血流動力學支持（新生兒）",
+       "min": 2,
+       "max": 20,
+       "text": "IV 或 IO 連續輸注；以 5–10 mcg/kg/min 逐步調整。劑量效應：< 5 增加腎血流與尿量；5–15 增加心跳、收縮力、心輸出與血壓；> 15 血管收縮、升壓。"
+      }
+     ],
+     "primary": 0,
+     "alerts": [
+      {
+       "gt": 20,
+       "level": "warn",
+       "text": "超過 Lexidrug 新生兒上限 20 mcg/kg/min。"
+      },
+      {
+       "gt": 15,
+       "level": "info",
+       "text": "> 15 mcg/kg/min：新生兒以血管收縮、升壓作用為主。"
+      }
+     ]
+    },
+    "notes": [
+     "Vermont Oxford Network 建議新生兒標準濃度 800 或 1,600 mcg/mL。",
+     "不建議經臍動脈導管（UAC）給藥。",
+     "新生兒清除率差異大、與年齡相關；肝腎功能都差時清除更慢。",
+     "不可與鹼性溶液同管；不可驟停。"
+    ],
+    "source": [
+     {
+      "ref": "Lexicomp (UpToDate Lexidrug) Pediatric and Neonatal — Dopamine（Last Updated 11/19/26）",
+      "sections": "Dosing: Neonatal; Pediatric; Usual Infusion Concentrations; Preparation/Administration: Pediatric; Contraindications; Warnings; Monitoring; Pharmacokinetics",
+      "addedAt": "2026-12-16",
       "by": "JC"
      }
     ]
