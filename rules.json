@@ -1,5 +1,5 @@
 {
- "version": "2026-12-16b",
+ "version": "2026-12-16c",
  "updated": "2026-12-16",
  "rules": [
   {
@@ -2160,10 +2160,10 @@
      "unit": "mcg/kg/min",
      "ranges": [
       {
-       "ind": "血流動力學支持",
-       "min": 2,
+       "ind": "血流動力學支持（嬰兒、兒童、青少年）",
+       "min": 0.5,
        "max": 20,
-       "text": "起始 0.5–1，逐步調整至反應。"
+       "text": "IV 或 IO 連續輸注；起始 0.5–1 mcg/kg/min，每幾分鐘逐步調整至效果；常用 2–20。"
       }
      ],
      "primary": 0,
@@ -2171,7 +2171,7 @@
       {
        "gt": 20,
        "level": "warn",
-       "text": "超過 Lexidrug 兒科 20 mcg/kg/min。"
+       "text": "超過 Lexidrug 兒科常用上限 20 mcg/kg/min。"
       }
      ]
     },
@@ -2180,6 +2180,80 @@
       "ref": "Lexicomp (UpToDate Lexidrug) Pediatric and Neonatal — Dobutamine",
       "sections": "JC 核對（《兒科常用藥物劑量整理》Lexidrug 核對結果）",
       "addedAt": "2026-11-12",
+      "by": "JC"
+     },
+     {
+      "ref": "Lexicomp (UpToDate Lexidrug) Pediatric and Neonatal — Dobutamine（Last Updated 11/19/26）",
+      "sections": "Dosing: Neonatal; Pediatric; Altered Kidney/Liver Function: Pediatric; Usual Infusion Concentrations; Preparation/Administration: Pediatric; Contraindications; Warnings; Monitoring; Pharmacokinetics",
+      "addedAt": "2026-12-16",
+      "by": "JC"
+     }
+    ],
+    "renal": {
+     "text": "仿單無兒科腎功能調整。"
+    },
+    "hepatic": {
+     "text": "仿單無兒科肝功能調整。"
+    },
+    "notes": [
+     "常用濃度 1,000、2,000、4,000 mcg/mL（ASHP 兒科標準濃度，有預混品）；稀釋於 D5W、D10W、D5½NS、D5NS 或 NS，最高 5,000 mcg/mL。",
+     "不可與 Dopamine 混淆（ISMP 易混淆藥名；高警訊藥品）。",
+     "經中心靜脈給藥；不建議經臍動脈導管。暫無中心靜脈時可短期經大靜脈周邊或 IO；頻繁觀察注射部位。",
+     "可能為 vesicant：外滲時停止輸注、不要沖管、回抽、抬高、乾熱敷，嚴重時給 phentolamine。",
+     "使用前與使用中矯正低血鉀、低血鎂；先矯正低血容。",
+     "禁忌：對 dobutamine 或亞硫酸鹽過敏、肥厚性心肌病合併流出道阻塞。",
+     "高劑量可能因血管擴張造成低血壓；劑量相關心搏過速、心室異位搏動。",
+     "Calcium 鹽類會降低 dobutamine 效果（Risk C）。",
+     "監測：血壓、ECG、心跳、CVP、MAP、尿量。"
+    ],
+    "info": {
+     "up": "2026-11-19",
+     "times": [
+      "1–10 min",
+      "10–20 min",
+      "—"
+     ],
+     "tnote": "成人資料；t½ 約 2 分鐘",
+     "bp": "多半升壓（心輸出增加）；高劑量可能因血管擴張低血壓。劑量相關心搏過速、心室異位搏動；心房顫動／撲動者先控制心室速率。",
+     "prep": "稀釋於 D5W、D10W、D5½NS、D5NS、NS，最高 5,000 mcg/mL；稀釋後 24 小時內使用；粉紅色是輕微氧化，效價無明顯損失。",
+     "alert": "起始 0.5–1 mcg/kg/min，常用 2–20；與 Dopamine 名稱易混淆。"
+    }
+   },
+   "neo": {
+    "infusion": {
+     "unit": "mcg/kg/min",
+     "ranges": [
+      {
+       "ind": "血流動力學支持（早產兒與足月新生兒）",
+       "min": 0.5,
+       "max": 20,
+       "text": "IV 或 IO 連續輸注；起始 0.5–1 mcg/kg/min，每幾分鐘逐步調整至效果；常用 2–20。"
+      }
+     ],
+     "primary": 0,
+     "alerts": [
+      {
+       "gt": 20,
+       "level": "warn",
+       "text": "超過 Lexidrug 新生兒常用上限 20 mcg/kg/min。"
+      }
+     ]
+    },
+    "renal": {
+     "text": "仿單無調整。"
+    },
+    "notes": [
+     "Vermont Oxford Network 建議新生兒標準濃度 1,000 或 2,000 mcg/mL；最高 5,000 mcg/mL。",
+     "不建議經臍動脈導管（UAC）給藥。",
+     "不可與 Dopamine 混淆（ISMP 易混淆藥名；高警訊藥品）。",
+     "可能為 vesicant：外滲時停止輸注、不要沖管、回抽、抬高、乾熱敷，嚴重時給 phentolamine。",
+     "使用前與使用中矯正低血鉀、低血鎂；先矯正低血容。"
+    ],
+    "source": [
+     {
+      "ref": "Lexicomp (UpToDate Lexidrug) Pediatric and Neonatal — Dobutamine（Last Updated 11/19/26）",
+      "sections": "Dosing: Neonatal; Pediatric; Altered Kidney/Liver Function: Pediatric; Usual Infusion Concentrations; Preparation/Administration: Pediatric; Contraindications; Warnings; Monitoring; Pharmacokinetics",
+      "addedAt": "2026-12-16",
       "by": "JC"
      }
     ]
