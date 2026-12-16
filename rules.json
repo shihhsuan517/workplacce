@@ -1,5 +1,5 @@
 {
- "version": "2026-12-16a",
+ "version": "2026-12-16b",
  "updated": "2026-12-16",
  "rules": [
   {
@@ -4593,7 +4593,10 @@
       "lo": 50,
       "hi": 50,
       "unit": "mg/kg",
-      "freq": "q12h"
+      "freq": "q12h",
+      "gaLt": 35,
+      "bwLe": 2000,
+      "pnaMax": 7
      },
      {
       "ind": "一般（非 CNS）GA <35 週、PNA 8–28 天（或 BW ≤2 kg、PNA 8–28 天）",
@@ -4604,7 +4607,11 @@
       "lo": 75,
       "hi": 75,
       "unit": "mg/kg",
-      "freq": "q12h"
+      "freq": "q12h",
+      "gaLt": 35,
+      "bwLe": 2000,
+      "pnaMin": 8,
+      "pnaMax": 28
      },
      {
       "ind": "一般（非 CNS）GA ≥35 週、PNA ≤28 天（或 BW >2 kg、PNA ≤28 天）",
@@ -4615,7 +4622,10 @@
       "lo": 50,
       "hi": 50,
       "unit": "mg/kg",
-      "freq": "q8h"
+      "freq": "q8h",
+      "gaGe": 35,
+      "bwGt": 2000,
+      "pnaMax": 28
      },
      {
       "ind": "一般（非 CNS）PNA 29–60 天（依體重表，不分 BW）",
@@ -4626,7 +4636,9 @@
       "lo": 50,
       "hi": 50,
       "unit": "mg/kg",
-      "freq": "q6h"
+      "freq": "q6h",
+      "pnaMin": 29,
+      "pnaMax": 60
      },
      {
       "ind": "腦膜炎（非 GBS）：同一般劑量表（GA <35 週 ≤7 天 50 q12h、8–28 天 75 q12h；≥35 週 50 q8h）",
@@ -4647,7 +4659,8 @@
       "lo": 100,
       "hi": 100,
       "unit": "mg/kg",
-      "freq": "q8h"
+      "freq": "q8h",
+      "pnaMax": 7
      },
      {
       "ind": "GBS 腦膜炎 PNA 8–60 天（不分 GA）",
@@ -4657,7 +4670,9 @@
       "lo": 75,
       "hi": 75,
       "unit": "mg/kg",
-      "freq": "q6h"
+      "freq": "q6h",
+      "pnaMin": 8,
+      "pnaMax": 60
      },
      {
       "ind": "炭疽（含腦膜炎）GA 32–<34 週：PNA <7 天 50 q12h、7–28 天 75 q12h；GA ≥34 週 50 q8h",
@@ -5113,7 +5128,10 @@
       "lo": 50,
       "hi": 50,
       "unit": "mg/kg",
-      "freq": "q12h"
+      "freq": "q12h",
+      "gaLt": 32,
+      "bwLe": 2000,
+      "pnaMax": 6
      },
      {
       "ind": "一般 GA <32 週、PNA 7–28 天（或 BW ≤2 kg、PNA 8–28 天）",
@@ -5124,7 +5142,11 @@
       "lo": 50,
       "hi": 50,
       "unit": "mg/kg",
-      "freq": "q8h"
+      "freq": "q8h",
+      "gaLt": 32,
+      "bwLe": 2000,
+      "pnaMin": 7,
+      "pnaMax": 28
      },
      {
       "ind": "一般 GA ≥32 週、PNA ≤7 天（或 BW >2 kg、PNA ≤7 天）",
@@ -5135,7 +5157,10 @@
       "lo": 50,
       "hi": 50,
       "unit": "mg/kg",
-      "freq": "q12h"
+      "freq": "q12h",
+      "gaGe": 32,
+      "bwGt": 2000,
+      "pnaMax": 7
      },
      {
       "ind": "一般 GA ≥32 週、PNA 8–28 天（體重表：BW >2 kg 為 37.5 mg/kg q6h）",
@@ -5146,7 +5171,10 @@
       "lo": 37.5,
       "hi": 50,
       "unit": "mg/kg",
-      "freq": "q6–8h"
+      "freq": "q6–8h",
+      "gaGe": 32,
+      "pnaMin": 8,
+      "pnaMax": 28
      },
      {
       "ind": "一般 PNA 29–60 天（依體重表，不分 BW）",
@@ -5157,7 +5185,9 @@
       "lo": 50,
       "hi": 50,
       "unit": "mg/kg",
-      "freq": "q6h"
+      "freq": "q6h",
+      "pnaMin": 29,
+      "pnaMax": 60
      },
      {
       "ind": "腦膜炎 PNA ≤7 天",
@@ -5168,7 +5198,8 @@
       "hi": 150,
       "unit": "mg/kg",
       "per": "day",
-      "freq": "÷ q8–12h"
+      "freq": "÷ q8–12h",
+      "pnaMax": 7
      },
      {
       "ind": "腦膜炎 PNA >7 天",
@@ -5179,7 +5210,8 @@
       "hi": 200,
       "unit": "mg/kg",
       "per": "day",
-      "freq": "÷ q6–8h"
+      "freq": "÷ q6–8h",
+      "pnaMin": 8
      },
      {
       "ind": "淋病：頭皮膿瘍或播散性（含敗血症、關節炎）× 7 天（劑量明顯低於其他建議，需臨床判斷）",
