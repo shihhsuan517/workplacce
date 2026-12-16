@@ -339,9 +339,11 @@ tr.old td{opacity:.5;text-decoration:line-through}
 <div id="toast" class="hidden"></div>
 <input type="file" id="fileInputMulti" accept=".jcpw" multiple style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0" tabindex="-1" aria-hidden="true">
 <input type="file" id="fileInput" accept=".jcpw" style="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0" tabindex="-1" aria-hidden="true">
-<script>/* iPad/iPhone 的檔案選擇器不認得 .jcpw，設 accept 會讓檔案變灰無法點選 */(function(){var i=document.getElementById("fileInput");if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))i.removeAttribute("accept");})();</script>
+<script>/* iPad/iPhone 的檔案選擇器不認得 .jcpw，設 accept 會讓檔案變灰無法點選 */(function(){if(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))["fileInput","fileInputMulti"].forEach(function(id){var i=document.getElementById(id);if(i)i.removeAttribute("accept");});})();</script>
 
 <script>
+const STUDENT=/*STUDENT*/false;
+if(STUDENT){document.title='病患工作平台（學生版）';document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('#lock h1,header h1').forEach(h=>h.insertAdjacentHTML('beforeend',' <span style="font-size:.55em;padding:2px 8px;border-radius:99px;background:#e8f1ff;color:#1f4e8c;vertical-align:middle">學生版</span>')));}
 'use strict';
 
 /*CRYPTO-START*/
@@ -452,7 +454,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-15a';
+const APP_VER='2026-12-16a';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -904,7 +906,8 @@ function renderMain(){
     ${p.wt?' · '+esc(p.wt)+' kg':''}${bwMeta(p)?' · '+bwMeta(p):''} · ${TPL[p.template]} 範本</div></div>
     <span style="flex:1"></span>${ro?'':ptNavHTML(p)}${ro?'':`<button id="btnEditMode" class="${S.editMode?'danger':''}">${S.editMode?'完成刪除':'✏️ 刪除模式'}</button><button id="btnDischarge">移到舊病患</button>${S.editMode?'<button id="btnDelPt" class="danger">刪除病患</button>':''}`}</div>
     ${S.editMode&&!ro?'<div class="banner">刪除模式：點各分頁的 ✕ 刪除單筆資料。誤刪可以按右上角「復原」。</div>':''}`;
-  h+=`<div class="tabs">${TABS.filter(([k])=>(k!=='tpn'||hasTPN(p)||hasFeed(p)||S.tab==='tpn'||(p.template==='peds'&&hasIO(p)&&wtSeries(p).length>0))&&(k!=='vax'||p.template==='peds'||(p.vax||[]).length||S.tab==='vax')&&(k!=='chemo'||(p.chemo&&p.chemo.rows&&p.chemo.rows.length)||S.tab==='chemo')).map(([k,t])=>`<button class="tab ${S.tab===k?'on':''}" data-tab="${k}">${t}</button>`).join('')}</div>`;
+  if(STUDENT&&S.tab==='ai')S.tab='overview';
+  h+=`<div class="tabs">${TABS.filter(([k])=>(!STUDENT||k!=='ai')&&(k!=='tpn'||hasTPN(p)||hasFeed(p)||S.tab==='tpn'||(p.template==='peds'&&hasIO(p)&&wtSeries(p).length>0))&&(k!=='vax'||p.template==='peds'||(p.vax||[]).length||S.tab==='vax')&&(k!=='chemo'||(p.chemo&&p.chemo.rows&&p.chemo.rows.length)||S.tab==='chemo')).map(([k,t])=>`<button class="tab ${S.tab===k?'on':''}" data-tab="${k}">${t}</button>`).join('')}</div>`;
   h+=`<div id="tabBody">${renderIssueBar(p,S.tab,ro)}${renderTab(p,ro)}</div>`;
   m.innerHTML=h;
   if(!ro&&S._abxSig!==undefined&&ptAbxSig()!==S._abxSig)renderList();
@@ -928,7 +931,7 @@ function renderMain(){
   if(S.tab==='micro')bindMicro(p,ro);
   if(S.tab==='exam')bindExam(p,ro);
   if(S.tab==='prog')bindProg(p,ro);
-  if(S.tab==='ai')bindAI(p,ro);
+  if(S.tab==='ai'&&!STUDENT)bindAI(p,ro);
   if(S.tab==='rules')bindRules(p,ro);
   if(S.tab==='lines')bindLines(p,ro);
   if(S.tab==='vax')bindVax(p,ro);
@@ -1042,7 +1045,7 @@ function renderTab(p,ro){
   if(S.tab==='micro')return renderMicro(p,ro);
   if(S.tab==='exam')return renderExam(p,ro);
   if(S.tab==='prog'){S.tab='overview';return renderOverview(p);}
-  if(S.tab==='ai')return renderAI(p,ro);
+  if(S.tab==='ai'&&!STUDENT)return renderAI(p,ro);
   if(S.tab==='rules')return renderRules(p,ro);
   if(S.tab==='lines')return renderLines(p,ro);
   if(S.tab==='vax')return renderVax(p,ro);
