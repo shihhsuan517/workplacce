@@ -1,6 +1,6 @@
 {
- "version": "2026-12-16c",
- "updated": "2026-12-16",
+ "version": "2026-12-18a",
+ "updated": "2026-12-18",
  "rules": [
   {
    "id": "dexmedetomidine",
@@ -4010,10 +4010,16 @@
      ]
     },
     "renal": {
-     "text": "腎功能差需個別調整。"
+     "text": "仿單無兒科調整。兒童 AKI 時清除率明顯下降、個體差異大；依血流動力學與臨床反應個別調整，而非依估算 CrCl 套公式。"
     },
     "notes": [
-     "Loading 可省略（低血壓風險）；若給 50 mcg/kg 打 10–60 分鐘。"
+     "Loading 可省略（低血壓風險）；若給 50 mcg/kg 打 10–60 分鐘，或分 5 等份、每份 10 分鐘（血壓可接受時）。",
+     "常用濃度 100、200 mcg/mL（ASHP 兒科標準濃度；有 200 mcg/mL 預混品）；以 ½NS、NS 或 D5W 稀釋，通常 ≤200 mcg/mL。Loading 只能用小瓶製劑配，不可抽預混袋。",
+     "監測：血壓、心跳、ECG（建議連續監測）、血行動力學參數；血小板、電解質（Ca、K、Mg）、體液狀態、腎功能、注射部位。",
+     "使用前與使用中矯正低血鉀、低血鎂（降低心律不整風險）。",
+     "低血壓：省略 loading 可降低風險；利尿過猛會加重；發生時考慮減量或暫停。腎功能差時低血壓與心律不整可能持續較久（半衰期長）。",
+     "嚴重阻塞性主動脈或肺動脈瓣疾病避免使用；可能加重肥厚性心肌病流出道阻塞。",
+     "不建議經臍動脈導管給藥；建議大靜脈，新生兒偏好中心靜脈。"
     ],
     "info": {
      "alert": "Loading 可省略（低血壓風險）；腎功能差需調整。",
@@ -4034,13 +4040,129 @@
         "unit": "mcg/kg"
        }
       ]
-     }
+     },
+     "up": "2026-11-27",
+     "times": [
+      "5–15 min",
+      "—",
+      "—"
+     ],
+     "tnote": "t½：嬰兒（心術後）約 3.2 h、兒童約 1.9 h、早產兒約 10 h；83% 原形經尿排除",
+     "prep": "以 ½NS、NS 或 D5W 稀釋，通常 ≤200 mcg/mL；0.2 mg/mL 於室溫 72 小時穩定。Loading 用小瓶製劑，緩慢 IV push 至少 10 分鐘（可延長到 60 分鐘）。",
+     "bp": "可能低血壓（省略 loading 可降低風險）；心室與上心室心律不整，腎功能差時可能在停藥後持續。"
     },
     "source": [
      {
       "ref": "Lexicomp (UpToDate Lexidrug) Pediatric and Neonatal — Milrinone",
       "sections": "JC 核對（《兒科常用藥物劑量整理》Lexidrug 核對結果）",
       "addedAt": "2026-11-12",
+      "by": "JC"
+     },
+     {
+      "ref": "Lexicomp (UpToDate Lexidrug) Pediatric and Neonatal — Milrinone（Last Updated 11/27/26）",
+      "sections": "Dosing: Neonatal（含新生兒腎功能）; Altered Kidney/Liver Function: Pediatric; Usual Infusion Concentrations; Preparation/Administration: Pediatric; Warnings; Monitoring; Pharmacokinetics（兒科劑量段未展開，兒科劑量沿用先前核對）",
+      "addedAt": "2026-12-18",
+      "by": "JC"
+     }
+    ],
+    "hepatic": {
+     "text": "仿單無兒科調整。"
+    }
+   },
+   "neo": {
+    "infusion": {
+     "unit": "mcg/kg/min",
+     "ranges": [
+      {
+       "ind": "血流動力學支持（新生兒）",
+       "min": 0.25,
+       "max": 0.75,
+       "text": "連續輸注 0.25–0.75，依效果調整；Loading 50 mcg/kg 10–60 分鐘（可省略）。"
+      },
+      {
+       "ind": "PPHN（早產與足月新生兒）",
+       "min": 0.25,
+       "max": 1,
+       "text": "起始 0.25–0.5，視需要調整，最高 1；可併用 NO 或 sildenafil。低溫治療＋iNO 的 HIE 新生兒曾有舒張壓下降，可考慮減量。"
+      },
+      {
+       "ind": "先心矯正術後 LCOS 預防（足月新生兒）",
+       "min": 0.75,
+       "max": 0.75,
+       "text": "Loading 75 mcg/kg 60 分鐘 → 0.75。"
+      },
+      {
+       "ind": "動脈導管結紮後心臟症候群預防（早產兒）",
+       "min": 0.15,
+       "max": 0.5,
+       "text": "PMA <27 週：0.5 × 3 小時 → 0.15 × 21 小時；PMA 27–30 週：0.5 × 3 小時 → 0.2 × 21 小時。"
+      }
+     ],
+     "primary": 0,
+     "alerts": [
+      {
+       "gt": 1,
+       "level": "warn",
+       "text": "超過 Lexidrug 新生兒最高 1 mcg/kg/min（PPHN）。"
+      },
+      {
+       "gt": 0.75,
+       "level": "info",
+       "text": "> 0.75 mcg/kg/min：只有 PPHN 適應症寫到最高 1。"
+      }
+     ]
+    },
+    "renal": {
+     "text": "足月新生兒（以 modified Schwartz 算 CrCl）：>30 mL/min/1.73m² 不調；≤30：Loading 25 mcg/kg 30 分鐘，之後 0.25 mcg/kg/min。"
+    },
+    "notes": [
+     "劑量需個別化並依效果調整：新生兒清除率個體差異大（有無 LCOS 或 AKI）。",
+     "Loading 與低血壓有關，部分專家不建議使用，尤其腎功能差；省略不太影響起效時間。",
+     "早產兒半衰期約 10 小時，明顯長於兒童。",
+     "監測：血壓、心跳、ECG（建議連續監測）、血行動力學參數；血小板、電解質（Ca、K、Mg）、體液狀態、腎功能、注射部位。",
+     "使用前與使用中矯正低血鉀、低血鎂（降低心律不整風險）。",
+     "低血壓：省略 loading 可降低風險；利尿過猛會加重；發生時考慮減量或暫停。腎功能差時低血壓與心律不整可能持續較久（半衰期長）。",
+     "嚴重阻塞性主動脈或肺動脈瓣疾病避免使用；可能加重肥厚性心肌病流出道阻塞。",
+     "不建議經臍動脈導管給藥；建議大靜脈，新生兒偏好中心靜脈。"
+    ],
+    "info": {
+     "alert": "Loading 可省略；早產兒 t½ 約 10 小時；腎功能差時減量。",
+     "bolus": {
+      "stockPerMl": 1000,
+      "stockUnit": "mcg",
+      "items": [
+       {
+        "label": "Loading（血流動力學支持，可省略；10–60 分鐘）",
+        "lo": 50,
+        "hi": 50,
+        "unit": "mcg/kg"
+       },
+       {
+        "label": "PPHN Loading（可省略；60 分鐘）",
+        "lo": 50,
+        "hi": 50,
+        "unit": "mcg/kg"
+       },
+       {
+        "label": "先心術後 LCOS 預防（足月；60 分鐘）",
+        "lo": 75,
+        "hi": 75,
+        "unit": "mcg/kg"
+       },
+       {
+        "label": "腎功能 CrCl ≤30（足月；30 分鐘）",
+        "lo": 25,
+        "hi": 25,
+        "unit": "mcg/kg"
+       }
+      ]
+     }
+    },
+    "source": [
+     {
+      "ref": "Lexicomp (UpToDate Lexidrug) Pediatric and Neonatal — Milrinone（Last Updated 11/27/26）",
+      "sections": "Dosing: Neonatal（含新生兒腎功能）; Altered Kidney/Liver Function: Pediatric; Usual Infusion Concentrations; Preparation/Administration: Pediatric; Warnings; Monitoring; Pharmacokinetics（兒科劑量段未展開，兒科劑量沿用先前核對）",
+      "addedAt": "2026-12-18",
       "by": "JC"
      }
     ]
