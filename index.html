@@ -454,7 +454,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-18a';
+const APP_VER='2026-12-21a';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -1399,8 +1399,12 @@ function parse(text){
         }
         if(pending && /^\s{4,}\S/.test(line)){
           const joined=pending.name+(pending.trail?" ":"")+line.trim();
-          const cat=pending.cat; pending=null;
-          if(!pushD(cat,joined)) unrec.push("（無法解析的藥品行）"+joined);
+          const cat=pending.cat,depth=pending.depth||1; pending=null;
+          if(!pushD(cat,joined)){
+            // 藥名過長時 HIS 會折成三行：第二行結尾是劑量（如 0.125MG），頻次／途徑／天數在第三行
+            if(depth<2&&/\d\s*[A-Za-z]{1,3}\s*$/.test(joined)) pending={cat,name:joined.replace(/\s+$/,""),trail:true,depth:2};
+            else unrec.push("（無法解析的藥品行）"+joined);
+          }
           return;
         }
         if(last){ last.notes.push(line.trim()); return; }
@@ -2583,9 +2587,14 @@ function syncDrips(p,meds){
     const c=matchDrip(m);if(!c)return;
     seen.add(c.id);n++;
     const old=p.drips[c.id];
-    const nv={amp:m.qty,dose:m.amount!=null?convertAmt(m.amount,m.unit,c.ampUnit):c.ampDefault,
-      dil:m.dilVol,dilName:m.dilName,ampVol:m.ampVol??c.ampVol,fromOrder:true,inOrder:true};
-    nv.vol=calcDripVol(nv);
+    let nv;
+    if(m.mixAmt!=null&&(c.ampUnit==='mg'||c.ampUnit==='mcg')&&m.mixUnit!=='u'){
+      nv={byTotal:true,amp:1,dose:+convertAmt(m.mixAmt,m.mixUnit,c.ampUnit),dil:null,vol:m.mixVol??'',ampVol:m.ampVol??c.ampVol,fromOrder:true,inOrder:true,mixSrc:m.mixSrc,mixWarn:m.mixWarn||''};
+    }else{
+      nv={amp:m.qty,dose:m.amount!=null?convertAmt(m.amount,m.unit,c.ampUnit):c.ampDefault,
+      dil:m.dilVol,dilName:m.dilName,ampVol:m.ampVol??c.ampVol,fromOrder:true,inOrder:true,byTotal:false,mixSrc:'',mixWarn:''};
+      nv.vol=calcDripVol(nv);
+    }
     if((nv.vol===''||nv.vol==null)&&old&&old.vol)nv.vol=old.vol;   // 醫囑沒寫稀釋量時保留手動輸入
     const changed=old&&(+old.amp!==+nv.amp||+old.dose!==+nv.dose||+old.vol!==+nv.vol);
     const d=Object.assign(old||{flow:''},nv,{changedAt:changed?today:(old&&old.changedAt)||''});
@@ -2856,7 +2865,9 @@ function dripEvents0(p){
     if(/\bhold\b/i.test(n.text))e.hold=true;
     if(/\b(resume|re-?on|restart)\b/i.test(n.text))e.resume=true;
     const amp=n.text.match(/(?:^|[^\d.\/])(\d+(?:\.\d+)?)\s*(?:pc|amp|vial)s?\b/i);if(amp)e.amp=+amp[1];
-    const dil=n.text.match(/\bin\s*(N\/S|N\.S\.?|NS|D5W|D5S|D10W)?\s*(\d{2,4})\s*(?:ml|cc)?\b/i);
+    const mx=n.text.match(/(\d+(?:\.\d+)?)\s*(mg|mcg|µg|ug)\s+in\s+[^()]*?\(\s*total\s*(\d+(?:\.\d+)?)\s*ml\s*\)/i);
+    if(mx){e.mixAmt=+mx[1];e.mixUnit=mx[2].toLowerCase().replace('µg','mcg').replace('ug','mcg');e.mixVol=+mx[3];e.amp=undefined;}
+    const dil=mx?null:n.text.match(/\bin\s*(N\/S|N\.S\.?|NS|D5W|D5S|D10W)?\s*(\d{2,4})\s*(?:ml|cc)?\b/i);
     if(dil){e.dil=+dil[2];e.dilName=dil[1]?dil[1].toUpperCase().replace(/[\/.]/g,''):'';}
     const chg=n.text.match(/(\d+(?:\.\d+)?)\s*(?:ml|cc)?\s*(?:\/\s*hr?)?\s*(?:->|→|＞|>|改)\s*(\d+(?:\.\d+)?)\s*(?:ml|cc)/i);
     const run=n.text.match(/\brun\s*(\d+(?:\.\d+)?)\s*(?:\+\/?-\s*[\d.]+\s*)?(?:ml|cc)/i)||n.text.match(/IVF\s*[:：]\s*(\d+(?:\.\d+)?)\s*(?:ml|cc)\s*\/\s*h/i);
@@ -2885,8 +2896,10 @@ function applyDripNotes(p,meds){
     // 藥品醫囑本身的配方時間（最後一次非 DC 醫囑）
     const R=ordersOf(p),g=R&&R.groups.find(g=>DRIP_BY_ID[id].match.test(g.name));
     const ordT=g&&g.lastOrd?+g.lastOrd.t:0;
-    const rec=[...E].reverse().find(e=>e.amp!=null||e.dil!=null);
-    if(rec&&+rec.t>=ordT){
+    const rec=[...E].reverse().find(e=>e.amp!=null||e.dil!=null||e.mixAmt!=null);
+    if(rec&&rec.mixAmt!=null&&+rec.t>=ordT&&DRIP_BY_ID[id].ampUnit!=='u'){
+      d.byTotal=true;d.amp=1;d.dose=+convertAmt(rec.mixAmt,rec.mixUnit,DRIP_BY_ID[id].ampUnit);d.dil=null;d.vol=rec.mixVol;d.recipeSrc=`醫囑 ${MT.fmt(rec.t)}`;d.mixSrc=`輸注指示 ${MT.fmt(rec.t)}`;
+    }else if(rec&&rec.mixAmt==null&&+rec.t>=ordT&&!d.byTotal){
       if(rec.amp!=null)d.amp=rec.amp;
       if(rec.dil!=null){d.dil=rec.dil;d.dilName=rec.dilName||d.dilName;}
       d.vol=calcDripVol(d);d.recipeSrc=`醫囑 ${MT.fmt(rec.t)}`;
@@ -2928,6 +2941,14 @@ function deriveFromOrders(p){
     m.cls=m.pn?'pn':m.isDrip?'drip':m.abx?'abx':m.prn?'prn':m.once?'once':'reg';
     const fl=notes.match(/(\d+(?:\.\d+)?)\s*A\s*[:：]/)||notes.match(/run\s*(\d+(?:\.\d+)?)\s*(?:cc|ml)\b/i);
     if(fl)m.flowHint=fl[1];
+    if(m.isDrip){ // 兒科配法：備註「X mg in D5W y ml (total Z ml)」或醫囑劑量以 mg／mcg 開立
+      const mx=notes.match(/(\d+(?:\.\d+)?)\s*(mg|mcg|µg|ug|u|units?)\s+in\s+[^()]*?\(\s*total\s*(\d+(?:\.\d+)?)\s*ml\s*\)/i);
+      const U={MG:'mg',UG:'mcg',MCG:'mcg'},ordAmt=U[e.unit]&&e.qty!==''?{v:+e.qty,u:U[e.unit]}:null;
+      if(mx&&mx[3]){m.mixAmt=+mx[1];m.mixUnit=/^u/i.test(mx[2])&&!/^ug/i.test(mx[2])?'u':mx[2].toLowerCase().replace('µg','mcg').replace('ug','mcg');m.mixVol=+mx[3];m.mixSrc='醫囑備註';
+        if(ordAmt&&ordAmt.u===m.mixUnit&&Math.abs(ordAmt.v-m.mixAmt)>1e-6)m.mixWarn=`醫囑劑量 ${fmtN(ordAmt.v)} ${ordAmt.u} 與備註 ${fmtN(m.mixAmt)} ${m.mixUnit} 不同`;
+        else if(e.unit==='PC'&&e.qty!==''&&+e.qty!==1)m.mixWarn=`醫囑數量 ${fmtN(e.qty)} PC，備註寫 ${fmtN(m.mixAmt)} ${m.mixUnit}；依備註計算`;}
+      else if(ordAmt){m.mixAmt=ordAmt.v;m.mixUnit=ordAmt.u;m.mixVol=null;m.mixSrc='醫囑劑量';}
+    }
     meds.push(m);
   });
   p.medList=meds;p.medPasteAt=new Date().toISOString();
@@ -3401,7 +3422,7 @@ function logDrip(p,id){
 function dripCard(p,id,ro){
   const c=DRIP_BY_ID[id],d=p.drips[id];if(!c)return '';
   const r=computeResult(c,+d.amp,+d.dose,+d.vol,+d.flow,parseFloat(p.wt));
-  let src=d.fromOrder?`醫囑：${fmtN(d.amp)} amp${d.dil!=null&&d.dil!==''?` in ${d.dilName||''} ${d.dil} mL`:''}${d.dil!=null&&d.dil!==''&&S.data.settings.dripInclDrugVol&&d.ampVol?` ＋ 藥液 ${fmtN(d.amp*d.ampVol)} mL`:''}`:'手動新增';
+  let src=d.fromOrder&&d.byTotal&&d.mixSrc?`醫囑：${fmtN(d.dose)} ${c.ampUnit}${d.vol!==''&&d.vol!=null?`（total ${fmtN(d.vol)} mL）`:''}・依${d.mixSrc}`+(d.mixWarn?`<span class="under">　△ ${esc(d.mixWarn)}</span>`:''):d.fromOrder?`醫囑：${fmtN(d.amp)} amp${d.dil!=null&&d.dil!==''?` in ${d.dilName||''} ${d.dil} mL`:''}${d.dil!=null&&d.dil!==''&&S.data.settings.dripInclDrugVol&&d.ampVol?` ＋ 藥液 ${fmtN(d.amp*d.ampVol)} mL`:''}`:'手動新增';
   let tags='';
   if(d.inOrder===false)tags+='<span class="tag t-warn">最新醫囑未見此輸注</span>';
   if(d.changedAt===ymd())tags+='<span class="tag t-warn">配方今日已依醫囑更新，請確認流速</span>';
