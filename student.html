@@ -454,7 +454,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-21a';
+const APP_VER='2026-12-22a';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -7750,8 +7750,8 @@ function bindRules(p,ro){
 /* =====================================================================
    AI 判讀包：去識別化匯出（床號為代號、相對日期 HD），以及 AI 回覆存檔
    ===================================================================== */
-S.aiUI={detail:'brief',mods:{base:1,dx:1,renal:1,meds:1,stopped:1,home:1,labs:1,micro:1,rt:1,lines:1,exam:1,consult:1,tpn:1,io:1,issues:1,rules:1},free:{adm:0,progSO:0,progP:0},mark:true};
-const AI_MODS=[['base','病人基本'],['dx','診斷與醫師評估'],['renal','腎功能／RRT'],['meds','目前用藥'],['stopped','已停用藥'],['home','入院前用藥（雲端）'],['labs','檢驗'],['micro','微生物'],['rt','呼吸器'],['tpn','TPN'],['io','I/O・生命徵象'],['lines','管路'],['exam','檢查報告'],['consult','會診'],['rules','劑量規則巡查'],['issues','藥師待討論']];
+S.aiUI={detail:'brief',mods:{base:1,dx:1,renal:1,meds:1,stopped:1,home:1,labs:1,micro:1,rt:1,lines:1,exam:1,consult:1,tpn:1,io:1,issues:1,rules:1,infx:1},free:{adm:0,progSO:0,progP:0},mark:true};
+const AI_MODS=[['base','病人基本'],['dx','診斷與醫師評估'],['renal','腎功能／RRT'],['meds','目前用藥'],['stopped','已停用藥'],['home','入院前用藥（雲端）'],['labs','檢驗'],['micro','微生物'],['infx','感染風險因子'],['rt','呼吸器'],['tpn','TPN'],['io','I/O・生命徵象'],['lines','管路'],['exam','檢查報告'],['consult','會診'],['rules','劑量規則巡查'],['issues','藥師待討論']];
 function aiAdmit(p){const d=p.admitDate||ymd();return new Date(d+'T00:00:00');}
 function hdN(p,dt){const a=aiAdmit(p),d=new Date(dt);d.setHours(0,0,0,0);return Math.round((d-a)/864e5)+1;}
 function relD(p,dt,withTime){const d=new Date(dt);if(isNaN(d))return '';return `HD${hdN(p,d)}${withTime&&(d.getHours()||d.getMinutes())?' '+hm(d):''}`;}
@@ -7791,6 +7791,37 @@ function aiLabSeries(p,code,st,n){
   const its=Object.values(p.labs.items).filter(it=>it.code===code&&(!st||it.sampleType===st));const all=[];
   its.forEach(it=>Object.entries(it.vals).forEach(([sk,v])=>all.push({sk,v,unit:it.unit,name:it.name})));
   all.sort((a,b)=>b.sk.localeCompare(a.sk));return all.slice(0,n);
+}
+// 感染風險因子：只整理平台內已有的事實，不做判斷
+const IMMUNO_RE=/\b(prednisolone|prednisone|methylprednisolone|hydrocortisone|dexamethasone|betamethasone|tacrolimus|cyclosporin|ciclosporin|mycophenol|azathioprine|sirolimus|everolimus|rituximab|cyclophosphamide|methotrexate|tocilizumab|infliximab|adalimumab|etanercept|basiliximab|antithymocyte|fludarabine|ruxolitinib|tofacitinib|baricitinib)/i;
+function infxRisk(p){
+  const L=[],today=hdN(p,new Date());
+  L.push(`- 住院天數：HD${today}`);
+  try{const V=linesView(p);if(V.act.length)L.push(`- 留置管路：${V.act.map(x=>`${lineShort(x)} 第 ${lineDayN(x)} 天`).join('；')}`);}catch(e){}
+  try{const V=RT.summary(p,rtCtx(p));if(V&&V.mode)L.push(`- 呼吸器：${V.mode}${V.mvday!=null?`，MV 第 ${V.mvday} 天`:''}`);}catch(e){}
+  try{const rr=rrtSoapTxt(p);if(rr)L.push(`- RRT：${relTxt(p,rr)}`);}catch(e){}
+  try{if(hasTPN(p))L.push('- 使用 TPN');}catch(e){}
+  const R=ordersOf(p);
+  if(R){const g=R.groups.filter(g=>g.abx&&!g.local);if(g.length)L.push(`- 本次住院全身性抗微生物製劑暴露：${g.map(g=>{const c=g.course;return `${g.label}（${c.start?relD(p,c.start):'?'}–${g.open?'使用中':c.end?relD(p,c.end):'?'}${c.dot?`，DOT ${c.dot}`:''}）`;}).join('；')}`);}
+  const admit=Date.parse(p.admitDate||ymd());
+  const cl=cloudStore(p).items.filter(x=>{const d=Date.parse(x.date);return d&&admit-d<=90*864e5&&admit-d>=0;});
+  const cAbx=[...new Set(cl.filter(x=>abxClass(x.ing||x.drug||'',x.atc)).map(x=>`${x.ing||x.drug}（入院前 ${Math.round((admit-Date.parse(x.date))/864e5)} 天領藥）`))];
+  if(cAbx.length)L.push(`- 入院前 90 天抗微生物製劑（健保雲端）：${cAbx.slice(0,8).join('；')}`);
+  const imNow=(p.medList||[]).filter(x=>!x.expired&&IMMUNO_RE.test([x.display,x.generic,x.name].join(' '))).map(x=>`${x.display} ${x.dose} ${x.freq}`);
+  if(imNow.length)L.push(`- 目前類固醇／免疫抑制用藥：${imNow.join('；')}`);
+  const imHome=[...new Set(cl.filter(x=>IMMUNO_RE.test(x.ing||x.drug||'')).map(x=>x.ing||x.drug))];
+  if(imHome.length)L.push(`- 入院前 90 天類固醇／免疫抑制用藥（健保雲端）：${imHome.join('；')}`);
+  try{const cyc=chemoCycles(p);if(cyc.length){const c=cyc[cyc.length-1];L.push(`- 化療：最近一次 C${c.no} ${relTxt(p,c.d1)}，${[...new Set(c.drugs.map(x=>x.name))].join(' + ')}`);}}catch(e){}
+  if(hasLabs(p)){const w=aiLabSeries(p,'72A001','B',1)[0],sg=aiLabSeries(p,'72A015','B',1)[0];
+    if(w&&sg&&w.sk===sg.sk){const a=parseFloat(w.v.value)*parseFloat(sg.v.value)/100;if(isFinite(a))L.push(`- ANC（WBC × Seg%，${relSk(p,w.sk)}）：${+a.toFixed(2)}${w.unit?' '+w.unit:''}`);}}
+  if(hasMicro(p)){const mdro=[],yeast=[];
+    microList(p).forEach(R=>R.orgs.forEach(o=>{const f=orgFlags(o,R).filter(f=>f[0]!=='可能污染菌').map(f=>f[0]);const at=`${R.collected?relIso(p,R.collected):'?'} ${specName(R.spec)}`;
+      if(f.length)mdro.push(`${o.name} [${f.join(',')}]（${at}）`);if(/candida|yeast|cryptococc|aspergill|mucor|fung/i.test(o.name))yeast.push(`${o.name}（${at}）`);}));
+    if(mdro.length)L.push(`- 曾分離 MDRO：${[...new Set(mdro)].slice(0,8).join('；')}`);
+    if(yeast.length)L.push(`- 曾分離黴菌／酵母菌：${[...new Set(yeast)].slice(0,8).join('；')}`);}
+  if(L.length<=1)return [];
+  L.push('- 平台無法得知：入院來源（家中／機構／轉院）、近 90 天住院或手術、旅遊與接觸史、疫苗史；如有請補在下方');
+  return L;
 }
 function aiPack(p,mark){
   const U=S.aiUI,m=U.mods,full=U.detail==='full',L=[],H=t=>L.push('',`## ${t}`),sc=t=>scrub(p,t,mark);
@@ -7839,6 +7870,7 @@ function aiPack(p,mark){
       R.orgs.forEach(o=>{const a=Object.entries(o.ast||{});if(!a.length)return;const g={};a.forEach(([d,v])=>(g[sirTxt(v.sir)]=g[sirTxt(v.sir)]||[]).push(d));L.push(`  - ${o.name} 藥敏：${['R','I','SDD','S'].filter(k=>g[k]).map(k=>`${k}: ${g[k].join(', ')}`).join('｜')}`);});});
     if(C.act.length&&C.rows.length)L.push(`- 目前抗生素（${C.act.map(a=>a.label).join('、')}）涵蓋：${C.rows.map(r=>`${r.o.name}（${specName(r.R.spec)}）${r.covered?'已涵蓋':r.sdd?'僅 SDD':'未涵蓋'}`).join('；')}`);
   }
+  if(m.infx){const t=infxRisk(p);if(t.length){H('感染風險因子（平台整理，只列事實，未判斷）');L.push(...t);}}
   if(m.rt){const V=RT.summary(p,rtCtx(p));if(V){H('呼吸器');L.push(`- ${relTxt(p,V.time||'')}：${[V.mode,V.ps!=null?'PS '+V.ps:null,V.pinsp!=null?'PC '+V.pinsp:null,V.peep!=null?'PEEP '+V.peep:null,V.fio2!=null?'FiO2 '+V.fio2+'%':null,V.vt!=null?'Vte '+V.vt+' mL'+(V.vtkg!=null?` (${V.vtkg.toFixed(1)} mL/kg PBW)`:''):null,V.rr!=null?'RR '+V.rr:null,V.pf!=null?'P/F '+V.pf.toFixed(0):null,V.rsbi!=null&&V.spont?'RSBI '+V.rsbi.toFixed(0):null,V.dp!=null?'DP '+V.dp.toFixed(0):null,V.mvday!=null?'MV '+V.mvday:null].filter(Boolean).join('，')}`);
     if(p.rt&&p.rt.rass)L.push(`- RASS ${p.rt.rass}`);}}
   if(m.lines&&lineStore(p).items.length){const V=linesView(p);if(V.act.length){H('管路（留置中）');V.act.forEach(x=>L.push(`- ${lineShort(x)}：${relIso(p,x.at)} 起，第 ${lineDayN(x)} 天`));}}
@@ -7859,10 +7891,16 @@ function aiPack(p,mark){
 1. 適應症對應：有問題未治療、或有用藥但找不到適應症
 2. 劑量與頻次：依腎功能／透析、肝功能、體重${p.template==='peds'?'（mg/kg、GA/PMA）':''}評估，說明你採用的體重與腎功能估算方式，並注意 Cr 是否處於穩定狀態
 3. 重要交互作用與重複用藥（同類或同機轉）
-4. 抗微生物治療：與培養／藥敏是否相符、能否降階、療程長度、TDM 時機
-5. 入院前用藥：哪些應恢復、哪些應維持停用
-6. 監測缺口：該追蹤但尚未安排的檢驗或 TDM
-7. 疾病狀態解讀：目前主要問題（例如腎功能、感染／休克、呼吸、營養）的狀態與趨勢
+4. 感染鑑別與經驗性治療思路（有感染疑慮或正在使用抗微生物製劑時）：
+   a. 是否真的是感染：列出支持與不支持的證據，以及非感染性的可能（例如藥物熱、VTE、胰臟炎、輸血反應、腫瘤熱）
+   b. 可能的感染部位與嚴重度（是否有敗血症／休克）
+   c. 依「感染風險因子」段落，分別列出可能的病原與理由：細菌（社區型、醫療照護相關、MDRO 如 MRSA、ESBL、CRE、Pseudomonas、Acinetobacter）、病毒（例如流感、COVID-19、RSV，免疫低下者的 CMV／HSV）、黴菌（例如 Candida、Aspergillus、PJP）、非典型病原${p.template==='peds'?'；新生兒請區分早發型（≤72 小時）與晚發型敗血症，並考慮 GA、出生體重、母親 GBS／破水時間等因素':''}
+   d. 經驗性抗微生物製劑思路：要涵蓋哪些病原、哪些不必涵蓋及理由；是否需要 MRSA、抗綠膿桿菌或抗黴菌涵蓋；選藥、劑量（依腎功能、loading dose、延長輸注等 PK/PD 考量）。本院抗生素圖譜未提供，請註明哪些選擇需要依本院資料確認
+   e. 建議送的檢查（培養、PCR、抗原、β-D-glucan、galactomannan 等）、何時重新評估與降階的條件
+5. 抗微生物治療：與培養／藥敏是否相符、能否降階、療程長度、TDM 時機
+6. 入院前用藥：哪些應恢復、哪些應維持停用
+7. 監測缺口：該追蹤但尚未安排的檢驗或 TDM
+8. 疾病狀態解讀：目前主要問題（例如腎功能、感染／休克、呼吸、營養）的狀態與趨勢
 
 請用繁體中文，依優先順序列出：
 「問題」→「依據（引用上面的數據與 HD）」→「建議（具體藥名、劑量、監測）」→「把握程度（高／中／低）」。
