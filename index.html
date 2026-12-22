@@ -454,7 +454,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-22a';
+const APP_VER='2026-12-22b';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -7897,6 +7897,11 @@ function aiPack(p,mark){
    c. 依「感染風險因子」段落，分別列出可能的病原與理由：細菌（社區型、醫療照護相關、MDRO 如 MRSA、ESBL、CRE、Pseudomonas、Acinetobacter）、病毒（例如流感、COVID-19、RSV，免疫低下者的 CMV／HSV）、黴菌（例如 Candida、Aspergillus、PJP）、非典型病原${p.template==='peds'?'；新生兒請區分早發型（≤72 小時）與晚發型敗血症，並考慮 GA、出生體重、母親 GBS／破水時間等因素':''}
    d. 經驗性抗微生物製劑思路：要涵蓋哪些病原、哪些不必涵蓋及理由；是否需要 MRSA、抗綠膿桿菌或抗黴菌涵蓋；選藥、劑量（依腎功能、loading dose、延長輸注等 PK/PD 考量）。本院抗生素圖譜未提供，請註明哪些選擇需要依本院資料確認
    e. 建議送的檢查（培養、PCR、抗原、β-D-glucan、galactomannan 等）、何時重新評估與降階的條件
+   f. 抗藥性菌株思路：
+      - 依風險因子（曾分離或定植的菌、近 90 天抗微生物製劑暴露、住院天數、管路、機構或轉院）評估每一種的可能性高低：MRSA、VRE、ESBL 腸桿菌、AmpC 誘導菌（如 Enterobacter cloacae、Klebsiella aerogenes、Citrobacter freundii）、CRE、DTR／CR Pseudomonas aeruginosa、CRAB、Stenotrophomonas maltophilia、抗藥性 Candida（如 C. glabrata、C. auris）
+      - 已有藥敏時，從抗藥表現型推測可能機轉（例如 ceftriaxone R、cefepime S；ertapenem R、meropenem S；carbapenem R 時有無 carbapenemase 種類檢測，KPC／OXA-48 與 NDM 等 MBL 的選藥不同），並說明對選藥的影響
+      - 選藥依 IDSA AMR Guidance（寫出版本年份），說明單一或合併治療的理由、需要 loading dose 或延長輸注的藥；新型 β-lactam／β-lactamase inhibitor、cefiderocol、colistin 等，請註明本院品項與健保給付規定需要確認
+      - 培養結果出來前與出來後，分別寫出「何時可以撤掉抗藥性涵蓋」的條件
 5. 抗微生物治療：與培養／藥敏是否相符、能否降階、療程長度、TDM 時機
 6. 入院前用藥：哪些應恢復、哪些應維持停用
 7. 監測缺口：該追蹤但尚未安排的檢驗或 TDM
