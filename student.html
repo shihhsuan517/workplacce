@@ -454,7 +454,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-22b';
+const APP_VER='2026-12-23a';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -871,7 +871,7 @@ $('btnPerfInfo').onclick=()=>{if(!S.data)return;const kb=x=>Math.round(JSON.stri
     ${rows.map(r=>`<tr><td>${esc(r.p.bed||'')}</td><td class="num">${r.tot}</td><td class="num">${r.ord}（${r.n}）</td><td class="num">${r.lab}</td><td class="num">${r.io}</td></tr>`).join('')}</tbody></table></div>
     <div class="small mute" style="margin-top:6px">只在本機計算，不會上傳。截圖或抄下數字給我即可判斷卡頓來源。</div>`,[{t:'關閉',v:0}]);};
 $('btnMTools').onclick=()=>{const a=document.querySelector('aside');a.classList.toggle('tools-open');$('btnMTools').textContent=a.classList.contains('tools-open')?'▴ 收起搜尋與功能':'☰ 搜尋、篩選與其他功能';};
-$('ptList').onclick=e=>{const ar=e.target.closest('[data-aid]');if(ar){openArchiveEntry(ar.dataset.aid);return;}const it=e.target.closest('.bedcell,.pitem');if(!it)return;S.selId=it.dataset.id;S.archive=null;renderList();renderMain();};
+$('ptList').onclick=e=>{const ar=e.target.closest('[data-aid]');if(ar){openArchiveEntry(ar.dataset.aid);return;}const it=e.target.closest('.bedcell,.pitem');if(!it)return;S.selId=it.dataset.id;S.archive=null;safeR(renderList);safeR(renderMain);};
 $('ptSearch').oninput=renderList;
 $('ptSearch').onkeydown=e=>{if(e.key!=='Enter')return;const it=document.querySelectorAll('#ptList .bedcell,#ptList [data-aid]');if(it.length===1)it[0].click();};
 $('btnArIdx').onclick=()=>buildArchiveIndex();
@@ -891,8 +891,11 @@ function curPatient(){return S.archive?S.archive.patient:S.data.patients.find(p=
 function bedShort(b){const t=String(b||'').trim(),m=t.match(/^[A-Za-z]*0*(\d+)([A-Za-z])(\d{2})(\d{2})$/);return m?m[1]+m[2].toUpperCase()+m[4]:null;}
 function ptNavHTML(p){const o=S._ptOrder||sortedPatients().map(x=>x.id),i=o.indexOf(p.id);if(i<0||o.length<2)return '';const g=k=>S.data.patients.find(x=>x.id===o[k]);const a=i>0?g(i-1):null,b=i<o.length-1?g(i+1):null;
   return `<div class="pnav"><button id="btnPrevPt" ${a?'':'disabled'} title="${a?esc(a.bed||''):''}">‹ ${a?esc(bedShort(a.bed)||a.bed||'上一床'):'上一床'}</button><button id="btnNextPt" ${b?'':'disabled'} title="${b?esc(b.bed||''):''}">${b?esc(bedShort(b.bed)||b.bed||'下一床'):'下一床'} ›</button></div>`;}
-function goPt(step){const p=curPatient();const o=S._ptOrder||[];const i=o.indexOf(p&&p.id);const id=o[i+step];if(!id)return;S.selId=id;S.archive=null;renderList();renderMain();
+function safeR(f){try{f();}catch(e){console.error(e);toast('畫面更新錯誤：'+String(e&&e.message||e).slice(0,80));}}
+function goPt(step){const p=curPatient();const o=S._ptOrder||[];const i=o.indexOf(p&&p.id);const id=o[i+step];if(!id)return;S.selId=id;S.archive=null;safeR(renderList);safeR(renderMain);
   const c=document.querySelector(`.bedcell[data-id="${id}"]`);if(c&&c.scrollIntoView)c.scrollIntoView({block:'nearest'});window.scrollTo&&window.scrollTo({top:0});}
+function tabErrHTML(e){const t=(TABS.find(x=>x[0]===S.tab)||[,S.tab])[1];const at=((e&&e.stack)||'').split('\n').slice(0,2).join(' ').replace(/https?:\/\/[^\s)]*?:(\d+:\d+)/g,'行 $1');
+  return `<div class="notice bad" style="margin:10px 0"><b>「${esc(t)}」分頁顯示時發生錯誤</b>，其他分頁與病人仍可正常切換，資料沒有遺失。<div class="small" style="margin-top:4px">版本 ${APP_VER}｜${esc(String((e&&e.message)||e).slice(0,200))}｜${esc(at.slice(0,200))}</div><div class="small mute">請截圖這段訊息給開發者。</div><div style="margin-top:6px"><button id="btnTabErrHome">回到總覽</button></div></div>`;}
 function renderMain(){
   const p=curPatient(),m=$('main');
   if(!p){m.innerHTML='<div class="empty">尚無病患。點左上「＋ 新增病患」開始。</div>';return;}
@@ -908,7 +911,8 @@ function renderMain(){
     ${S.editMode&&!ro?'<div class="banner">刪除模式：點各分頁的 ✕ 刪除單筆資料。誤刪可以按右上角「復原」。</div>':''}`;
   if(STUDENT&&S.tab==='ai')S.tab='overview';
   h+=`<div class="tabs">${TABS.filter(([k])=>(!STUDENT||k!=='ai')&&(k!=='tpn'||hasTPN(p)||hasFeed(p)||S.tab==='tpn'||(p.template==='peds'&&hasIO(p)&&wtSeries(p).length>0))&&(k!=='vax'||p.template==='peds'||(p.vax||[]).length||S.tab==='vax')&&(k!=='chemo'||(p.chemo&&p.chemo.rows&&p.chemo.rows.length)||S.tab==='chemo')).map(([k,t])=>`<button class="tab ${S.tab===k?'on':''}" data-tab="${k}">${t}</button>`).join('')}</div>`;
-  h+=`<div id="tabBody">${renderIssueBar(p,S.tab,ro)}${renderTab(p,ro)}</div>`;
+  let tabErr=null,tabH='';try{tabH=renderIssueBar(p,S.tab,ro)+renderTab(p,ro);}catch(e){tabErr=e;console.error(e);tabH=tabErrHTML(e);}
+  h+=`<div id="tabBody">${tabH}</div>`;
   m.innerHTML=h;
   if(!ro&&S._abxSig!==undefined&&ptAbxSig()!==S._abxSig)renderList();
   m.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;renderMain();});
@@ -921,6 +925,8 @@ function renderMain(){
   const tb=$('tabBody');if(tb&&!ro)tb.addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(b){e.preventDefault();e.stopPropagation();doDelete(p,b.dataset.del,b.dataset.k,b.dataset.n);}});
   if($('btnRestore'))$('btnRestore').onclick=restoreArchive;
   if($('btnCloseArchive'))$('btnCloseArchive').onclick=()=>{S.archive=null;renderList();renderMain();};
+  if(tabErr){if($('btnTabErrHome'))$('btnTabErrHome').onclick=()=>{S.tab='overview';renderMain();};return;}
+  try{
   bindForm(p,ro);
   if(S.tab==='basic'){bindPali(p,ro);bindRRT(p,ro);}
   if(S.tab==='meds'){bindMeds(p,ro);bindCloud(p,ro);}
@@ -942,6 +948,7 @@ function renderMain(){
   if(S.tab==='lab')bindLabNotes(p,ro);
   if(S.tab==='consult')bindConsult(p,ro);
   bindIssues(p,S.tab,ro);
+  }catch(e){console.error(e);const tb=$('tabBody');if(tb)tb.insertAdjacentHTML('afterbegin',tabErrHTML(e));if($('btnTabErrHome'))$('btnTabErrHome').onclick=()=>{S.tab='overview';renderMain();};}
 }
 
 function fld(p,key,label,opt={}){
@@ -7805,7 +7812,7 @@ function infxRisk(p){
   if(R){const g=R.groups.filter(g=>g.abx&&!g.local);if(g.length)L.push(`- 本次住院全身性抗微生物製劑暴露：${g.map(g=>{const c=g.course;return `${g.label}（${c.start?relD(p,c.start):'?'}–${g.open?'使用中':c.end?relD(p,c.end):'?'}${c.dot?`，DOT ${c.dot}`:''}）`;}).join('；')}`);}
   const admit=Date.parse(p.admitDate||ymd());
   const cl=cloudStore(p).items.filter(x=>{const d=Date.parse(x.date);return d&&admit-d<=90*864e5&&admit-d>=0;});
-  const cAbx=[...new Set(cl.filter(x=>abxClass(x.ing||x.drug||'',x.atc)).map(x=>`${x.ing||x.drug}（入院前 ${Math.round((admit-Date.parse(x.date))/864e5)} 天領藥）`))];
+  const cAbx=[...new Set(cl.filter(x=>MT.abxClass(x.ing||x.drug||'',x.atc)).map(x=>`${x.ing||x.drug}（入院前 ${Math.round((admit-Date.parse(x.date))/864e5)} 天領藥）`))];
   if(cAbx.length)L.push(`- 入院前 90 天抗微生物製劑（健保雲端）：${cAbx.slice(0,8).join('；')}`);
   const imNow=(p.medList||[]).filter(x=>!x.expired&&IMMUNO_RE.test([x.display,x.generic,x.name].join(' '))).map(x=>`${x.display} ${x.dose} ${x.freq}`);
   if(imNow.length)L.push(`- 目前類固醇／免疫抑制用藥：${imNow.join('；')}`);
