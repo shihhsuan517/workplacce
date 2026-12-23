@@ -426,6 +426,11 @@ function modal(title,bodyHtml,buttons){
   });
 }
 const confirmBox=(t,msg,okText='確定',danger=false)=>modal(t,`<div>${msg}</div>`,[{t:'取消',v:false},{t:okText,v:true,cls:danger?'danger':'pri'}]).then(r=>r.v);
+// 全域錯誤顯示：任何未攔截的錯誤都在畫面底部列出，方便截圖回報
+function errBar(msg){try{let b=document.getElementById('errBar');if(!b){b=document.createElement('div');b.id='errBar';b.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#b42318;color:#fff;padding:8px 12px;border-radius:8px;font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.3)';document.body.appendChild(b);}
+  const tab=(typeof S!=='undefined'&&S.tab)||'';b.innerHTML=`<b>平台錯誤</b>（版本 ${typeof APP_VER!=='undefined'?APP_VER:'?'}・分頁 ${tab}）請截圖給開發者：${String(msg).replace(/[<>&]/g,'').slice(0,300)} <button style="margin-left:8px" onclick="this.parentNode.remove()">關閉</button>`;}catch(e){}}
+window.addEventListener('error',e=>errBar((e.message||'')+(e.lineno?` @行 ${e.lineno}:${e.colno}`:'')));
+window.addEventListener('unhandledrejection',e=>{const r=e.reason;errBar((r&&r.message)||String(r)+((r&&r.stack)?' '+String(r.stack).split('\n')[1]:''));});
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.remove('hidden');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.add('hidden'),2600);}
 
 /* ===================== 密碼強度 ===================== */
@@ -454,7 +459,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-23a';
+const APP_VER='2026-12-23b';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -866,12 +871,12 @@ $('btnPerfInfo').onclick=()=>{if(!S.data)return;const kb=x=>Math.round(JSON.stri
   const tot=kb(S.data),t0=performance.now();S.data.patients.forEach(p=>{ORD_CACHE.delete(p);ORD_PARSE.delete(p);ordersOf(p);});const parseMs=Math.round(performance.now()-t0);
   const t1=performance.now();renderList();const listMs=Math.round(performance.now()-t1);const t2=performance.now();renderMain();const mainMs=Math.round(performance.now()-t2);
   modal('工作檔大小與效能',`<div class="small">工作檔（未加密）<b>${(tot/1024).toFixed(2)} MB</b>，在院 ${S.data.patients.length} 位。<br>
-    上次存檔加密耗時：<b>${S.perf&&S.perf.encMs!=null?S.perf.encMs+' ms':'本次開啟後尚未存檔'}</b>；重新解析全部醫囑 ${parseMs} ms；病患清單 ${listMs} ms；目前分頁 ${mainMs} ms。</div>
+    上次存檔加密耗時：<b>${S.perf&&S.perf.encMs!=null?S.perf.encMs+' ms':'本次開啟後尚未存檔'}</b>；重新解析全部醫囑 ${parseMs} ms；病患清單 ${listMs} ms；目前分頁 ${mainMs} ms；上次點選切換病人 ${S.lastSwitchMs!=null?S.lastSwitchMs+' ms':'—'}。</div>
     <div class="tblwrap" style="margin-top:8px;max-height:50vh"><table class="tbl small"><thead><tr><th>床號</th><th>合計 KB</th><th>醫囑原文 KB（份數）</th><th>檢驗 KB</th><th>I/O KB</th></tr></thead><tbody>
     ${rows.map(r=>`<tr><td>${esc(r.p.bed||'')}</td><td class="num">${r.tot}</td><td class="num">${r.ord}（${r.n}）</td><td class="num">${r.lab}</td><td class="num">${r.io}</td></tr>`).join('')}</tbody></table></div>
     <div class="small mute" style="margin-top:6px">只在本機計算，不會上傳。截圖或抄下數字給我即可判斷卡頓來源。</div>`,[{t:'關閉',v:0}]);};
 $('btnMTools').onclick=()=>{const a=document.querySelector('aside');a.classList.toggle('tools-open');$('btnMTools').textContent=a.classList.contains('tools-open')?'▴ 收起搜尋與功能':'☰ 搜尋、篩選與其他功能';};
-$('ptList').onclick=e=>{const ar=e.target.closest('[data-aid]');if(ar){openArchiveEntry(ar.dataset.aid);return;}const it=e.target.closest('.bedcell,.pitem');if(!it)return;S.selId=it.dataset.id;S.archive=null;safeR(renderList);safeR(renderMain);};
+$('ptList').onclick=e=>{const ar=e.target.closest('[data-aid]');if(ar){openArchiveEntry(ar.dataset.aid);return;}const it=e.target.closest('.bedcell,.pitem');if(!it)return;const t0=performance.now();S.selId=it.dataset.id;S.archive=null;safeR(renderList);safeR(renderMain);const ms=Math.round(performance.now()-t0);S.lastSwitchMs=ms;if(ms>1500)toast(`切換病人花了 ${(ms/1000).toFixed(1)} 秒（分頁：${(TABS.find(x=>x[0]===S.tab)||[,S.tab])[1]}）`);if(curPatient()&&curPatient().id!==it.dataset.id)errBar('切換失敗：選到的病人與畫面不一致');};
 $('ptSearch').oninput=renderList;
 $('ptSearch').onkeydown=e=>{if(e.key!=='Enter')return;const it=document.querySelectorAll('#ptList .bedcell,#ptList [data-aid]');if(it.length===1)it[0].click();};
 $('btnArIdx').onclick=()=>buildArchiveIndex();
@@ -891,7 +896,7 @@ function curPatient(){return S.archive?S.archive.patient:S.data.patients.find(p=
 function bedShort(b){const t=String(b||'').trim(),m=t.match(/^[A-Za-z]*0*(\d+)([A-Za-z])(\d{2})(\d{2})$/);return m?m[1]+m[2].toUpperCase()+m[4]:null;}
 function ptNavHTML(p){const o=S._ptOrder||sortedPatients().map(x=>x.id),i=o.indexOf(p.id);if(i<0||o.length<2)return '';const g=k=>S.data.patients.find(x=>x.id===o[k]);const a=i>0?g(i-1):null,b=i<o.length-1?g(i+1):null;
   return `<div class="pnav"><button id="btnPrevPt" ${a?'':'disabled'} title="${a?esc(a.bed||''):''}">‹ ${a?esc(bedShort(a.bed)||a.bed||'上一床'):'上一床'}</button><button id="btnNextPt" ${b?'':'disabled'} title="${b?esc(b.bed||''):''}">${b?esc(bedShort(b.bed)||b.bed||'下一床'):'下一床'} ›</button></div>`;}
-function safeR(f){try{f();}catch(e){console.error(e);toast('畫面更新錯誤：'+String(e&&e.message||e).slice(0,80));}}
+function safeR(f){try{f();}catch(e){console.error(e);errBar('畫面更新錯誤：'+String(e&&e.message||e)+' '+String((e&&e.stack)||'').split('\n')[1]);}}
 function goPt(step){const p=curPatient();const o=S._ptOrder||[];const i=o.indexOf(p&&p.id);const id=o[i+step];if(!id)return;S.selId=id;S.archive=null;safeR(renderList);safeR(renderMain);
   const c=document.querySelector(`.bedcell[data-id="${id}"]`);if(c&&c.scrollIntoView)c.scrollIntoView({block:'nearest'});window.scrollTo&&window.scrollTo({top:0});}
 function tabErrHTML(e){const t=(TABS.find(x=>x[0]===S.tab)||[,S.tab])[1];const at=((e&&e.stack)||'').split('\n').slice(0,2).join(' ').replace(/https?:\/\/[^\s)]*?:(\d+:\d+)/g,'行 $1');
