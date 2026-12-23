@@ -459,7 +459,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-23b';
+const APP_VER='2026-12-23c';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -1581,7 +1581,7 @@ function courseOf(list){
   const iv=[]; const dayset=new Set();
   const addDays=(a,b)=>{ const d=new Date(a); d.setHours(0,0,0,0); for(let t=+d;t<b;t+=864e5){ const x=new Date(t); dayset.add(x.getFullYear()+"-"+x.getMonth()+"-"+x.getDate()); } };
   list.forEach(e=>{
-    if(e.status==="once"){ if(e.start){ addDays(+e.start,+e.start+1); } return; }
+    if(e.status==="once"){ if(e.start){ addDays(+e.start,Math.max(+e.start+1,+e.stop||0)); if(e.stop&&+e.stop>+e.start) iv.push([+e.start,+e.stop]); } return; }
     if(!e.start) return;
     const a=+e.start, b=e.status==="open"?NOW:Math.min(+e.stop,NOW);
     if(b>a){ iv.push([a,b]); addDays(a,b); }
@@ -1591,7 +1591,7 @@ function courseOf(list){
   const gaps=[]; for(let i=1;i<merged.length;i++) gaps.push([merged[i-1][1],merged[i][0]]);
   const starts=list.filter(e=>e.start).map(e=>+e.start);
   const isOpen=list.some(e=>e.status==="open");
-  const ends=list.map(e=>e.status==="once"?+e.start:+e.stop).filter(Boolean);
+  const ends=list.map(e=>e.status==="once"?Math.max(+e.start||0,+e.stop||0):+e.stop).filter(Boolean);
   return {days:dayset, start:starts.length?new Date(Math.min(...starts)):null, end:isOpen?null:(ends.length?new Date(Math.max(...ends)):null), open:isOpen, dot:dayset.size, gaps};
 }
 function buildEpisodes(p){
@@ -1627,6 +1627,12 @@ function buildEpisodes(p){
       if(o.dc){
         const find=pred=>{for(let i=open.length-1;i>=0;i--) if(pred(open[i])) return i; return -1;};
         let idx=find(e=>e.name===o.name && regimen(e)===regimen(o));
+        // 停的是單次劑量（ONCE／ST）：只取消那一劑，不影響同藥的常規處方
+        if(idx<0 && SINGLE.has(o.freq)){
+          const one=mine.filter(e=>e.status==="once" && e.name===o.name && regimen(e)===regimen(o) && !e.dcAt && +e.start<=+o.t).sort((a,b)=>b.start-a.start)[0];
+          if(one){ one.dcAt=o.t; if(o.route==='IVF'&&+o.t>+one.start){ one.stop=o.t; one.notes.push(`單次輸注於 ${fmt(o.t)} 停止（${o.cat}）`); } else one.notes.push(`單次劑量於 ${fmt(o.t)} 被 ${o.cat} 停用`); }
+          return;
+        }
         if(idx<0) idx=find(e=>e.name===o.name && e.freq===o.freq);
         if(idx<0) idx=find(e=>e.name===o.name);
         if(idx<0) idx=find(e=>e.freq===o.freq);
