@@ -459,7 +459,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-23c';
+const APP_VER='2026-12-24a';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -950,6 +950,10 @@ function renderMain(){
   if(S.tab==='tpn')bindTPN(p,ro);
   if(S.tab==='io')bindIO(p,ro);
   if(S.tab==='vs'&&$('btnVSCopy'))$('btnVSCopy').onclick=()=>copyMsg(vsSoapTxt(p),'已複製 Vital sign');
+  if(S.tab==='vs'&&$('vsWin')){$('vsWin').onchange=e=>{S.vsWin=e.target.value;if(S.vsWin==='custom'&&!S.vsFrom){const W=vsWindow(p);S.vsFrom=ioLocal(new Date(W.to-864e5));S.vsTo=ioLocal(new Date(W.to));}renderMain();};
+    $('vsBin').onchange=e=>{S.vsBin=e.target.value;renderMain();};
+    ['vsFrom','vsTo'].forEach(id=>{if($(id))$(id).onchange=e=>{if(e.target.value){S[id]=e.target.value.replace('T',' ');renderMain();}};});
+    $('btnVSRangeCopy').onclick=()=>copyMsg(vsRangeTxt(p),'已複製區間');}
   if(S.tab==='lab')bindLabNotes(p,ro);
   if(S.tab==='consult')bindConsult(p,ro);
   bindIssues(p,S.tab,ro);
@@ -5631,7 +5635,7 @@ function nurseADR(e,R){
 }
 
 function vsChart(p){
-  const L=vsList(p);if(L.length<2)return '';const end=+ioT(L[L.length-1].t),from=end-7*864e5,A=L.filter(x=>+ioT(x.t)>=from);if(A.length<2)return '';
+  const L=vsList(p);if(L.length<2)return '';const VW=vsWindow(p),end=VW.to,from=VW.from,A=L.filter(x=>{const t=+ioT(x.t);return t>=from&&t<=end;});if(A.length<2)return '';
   const W=760,LW=46,R=12,PH=78,GAP=22,X=t=>LW+(W-LW-R)*(t-from)/(end-from||1);
   const P=[['MAP／SBP',x=>{const b=vsBP(x);return b?[b.m,b.s]:null;},'var(--accent)',[65]],['HR',x=>x.HR!=null?[x.HR]:null,'#c0504d',[]],['BT',x=>x.BT!=null?[x.BT]:null,'var(--warn)',[38]],['SpO₂',x=>x.SpO2!=null?[x.SpO2]:null,'#2f8f6a',[90]]];
   let svg='';
@@ -5643,7 +5647,7 @@ function vsChart(p){
     const last=pts[pts.length-1];svg+=`<text x="${W-R}" y="${y0+10}" font-size="10" text-anchor="end" fill="${col}">最新 ${last[1].filter(v=>v!=null).join('／')}</text>`;
     svg+=`<text x="${LW-4}" y="${Y(hi-pad)+3}" font-size="9" text-anchor="end" fill="var(--mute)">${Math.round(hi-pad)}</text><text x="${LW-4}" y="${Y(lo+pad)+3}" font-size="9" text-anchor="end" fill="var(--mute)">${Math.round(lo+pad)}</text>`;});
   const yb=6+P.length*(PH+GAP)-GAP+12;for(let d=new Date(from);+d<=end;d.setDate(d.getDate()+1)){const x=new Date(d);x.setHours(0,0,0,0);if(+x<from)continue;svg+=`<line x1="${X(+x)}" x2="${X(+x)}" y1="4" y2="${yb-10}" stroke="var(--line)"/><text x="${X(+x)}" y="${yb}" font-size="10" text-anchor="middle" fill="var(--mute)">${x.getMonth()+1}/${x.getDate()}</text>`;}
-  return `<div class="card"><h3>生命徵象趨勢 <span class="small mute">最近 7 天・${A.length} 筆</span></h3><div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${yb+6}" width="100%" style="max-width:${W}px;display:block">${svg}</svg></div>
+  return `<div class="card"><h3>生命徵象趨勢 <span class="small mute">${(VS_WIN.find(x=>x[0]===VW.w)||[,'自訂'])[1]}・${A.length} 筆</span></h3><div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${yb+6}" width="100%" style="max-width:${W}px;display:block">${svg}</svg></div>
     <div class="small mute">BP 粗線＝MAP、細線＝SBP（優先 A-line）；虛線為參考線（MAP 65、BT 38、SpO₂ 90），只供對照，不做判斷。</div></div>`;
 }
 
@@ -5798,7 +5802,38 @@ function preHRCard(p){
     </tbody></table></div>`:'<div class="small mute">尚無可對照的心跳紀錄（PMA 需在表格範圍內）。</div>'}
     <div class="small mute" style="margin-top:6px">參考值：${ALONZO_CITE}（GA 23–34 週早產兒、NICU 床邊監視器資料；原文表格只公布 5th 與 95th，故只標這兩條）。色帶＝該 GA 每個 PMA 週的 5th–95th；實心點＝落在範圍內，空心點＝範圍外。滑鼠移到色帶或點上看數值。PMA ≥ 37 週後改用下方 Fleming 2011。</div></div>`;
 }
-function renderVSTab(p,ro){const c=vsCard(p,ro);if(!c)return insGlyCard(p)||'<div class="todo">尚無生命徵象。用「一鍵貼上」貼上護理記錄後顯示。</div>';return vsChart(p)+insGlyCard(p)+vsRefCard(p)+c;}
+/* ===== 生命徵象區間：自選時間範圍與分組（每 4 小時／每班／每天），只列 最低–最高 ===== */
+const VS_WIN=[['24h','24 小時',1],['3d','3 天',3],['7d','7 天',7],['all','全部',0],['custom','自訂',null]];
+const VS_BIN=[['4h','每 4 小時',4],['shift','每班（07／15／23）',8],['day','每天（07:00 起）',24]];
+function vsWindow(p){const L=vsList(p);if(!L.length)return null;const last=+ioT(L[L.length-1].t),first=+ioT(L[0].t),w=S.vsWin||'24h';
+  if(w==='custom'){const a=S.vsFrom?+ioT(S.vsFrom):first,b=S.vsTo?+ioT(S.vsTo):last;return {from:Math.min(a,b),to:Math.max(a,b),w};}
+  const d=(VS_WIN.find(x=>x[0]===w)||VS_WIN[0])[2];return {from:d?last-d*864e5:first,to:last,w};}
+function vsRangeCard(p){
+  const L=vsList(p);if(!L.length)return '';const W=vsWindow(p),bin=S.vsBin||'shift',h=(VS_BIN.find(x=>x[0]===bin)||VS_BIN[1])[2];
+  const A=L.filter(x=>{const t=+ioT(x.t);return t>=W.from&&t<=W.to;});
+  const P=[['BT',x=>x.BT],['HR',x=>x.HR],['RR',x=>x.RR],['SpO₂',x=>x.SpO2],['SBP',x=>{const b=vsBP(x);return b&&b.s;}],['DBP',x=>{const b=vsBP(x);return b&&b.d;}],['MAP',x=>{const b=vsBP(x);return b&&b.m;}],['CVP',x=>x.CVP],['EtCO₂',x=>x.EtCO2],['F/S',x=>x.FS]].filter(([,f])=>A.some(x=>f(x)!=null));
+  // 分組起點對齊 07:00
+  const start=t=>{const d=new Date(t);const b=new Date(d);b.setHours(7,0,0,0);if(+b>t)b.setDate(b.getDate()-1);return +b+Math.floor((t-+b)/(h*36e5))*h*36e5;};
+  const G={};A.forEach(x=>{const k=start(+ioT(x.t));(G[k]=G[k]||[]).push(x);});
+  const md=t=>{const d=new Date(t);return `${pad(d.getMonth()+1)}/${pad(d.getDate())} ${pad(d.getHours())}:00`;};
+  const rg=(B,f)=>{const a=B.map(f).filter(v=>v!=null&&!isNaN(v));if(!a.length)return '';const lo=Math.min(...a),hi=Math.max(...a);return `${fmtN(lo)}${hi!==lo?'–'+fmtN(hi):''}`;};
+  const keys=Object.keys(G).map(Number).sort((a,b)=>b-a);
+  const rows=keys.map(k=>{const B=G[k],src=[...new Set(B.map(x=>{const b=vsBP(x);return b&&b.src;}).filter(Boolean))].join('/');
+    return `<tr><td class="num" style="white-space:nowrap"><b>${md(k)}</b>–${pad(new Date(k+h*36e5).getHours())}:00${h===24||new Date(k+h*36e5).getDate()!==new Date(k).getDate()?'<span class="small mute">（隔天）</span>':''}<div class="small mute">${B.length} 筆${ioHD(p,ymdOf(new Date(k)))?'・'+ioHD(p,ymdOf(new Date(k))):''}</div></td>${P.map(([l,f])=>`<td class="num">${rg(B,f)}${['SBP','DBP','MAP'].includes(l)&&src&&l==='SBP'?`<div class="small mute">${src}</div>`:''}</td>`).join('')}</tr>`;}).join('');
+  const all=`<tr style="border-top:2px solid var(--line)"><td><b>整段</b><div class="small mute">${A.length} 筆</div></td>${P.map(([,f])=>`<td class="num"><b>${rg(A,f)}</b></td>`).join('')}</tr>`;
+  const opt=(arr,cur)=>arr.map(([v,l])=>`<option value="${v}"${v===cur?' selected':''}>${l}</option>`).join('');
+  const dl=t=>ioLocal(new Date(t)).replace(' ','T');
+  return `<div class="card"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><h3 style="margin:0">生命徵象區間 <span class="small mute">最低–最高・只列數字</span></h3>
+    <div class="row" style="gap:6px;flex-wrap:wrap"><label class="small">範圍 <select id="vsWin">${opt(VS_WIN,S.vsWin||'24h')}</select></label>
+    ${(S.vsWin||'24h')==='custom'?`<input type="datetime-local" id="vsFrom" value="${dl(W.from)}"> ～ <input type="datetime-local" id="vsTo" value="${dl(W.to)}">`:''}
+    <label class="small">分組 <select id="vsBin">${opt(VS_BIN,bin)}</select></label><button class="small" id="btnVSRangeCopy">複製</button></div></div>
+    <div class="small mute" style="margin:4px 0">${md(W.from).slice(0,5)} ${ioLocal(new Date(W.from)).slice(11)} ～ ${md(W.to).slice(0,5)} ${ioLocal(new Date(W.to)).slice(11)}・趨勢圖也依這個範圍</div>
+    ${A.length?`<div class="tblwrap"><table class="tbl"><thead><tr><th>區間</th>${P.map(([l])=>`<th>${l}</th>`).join('')}</tr></thead><tbody>${all}${rows}</tbody></table></div>`:'<div class="todo">這個範圍內沒有紀錄。</div>'}</div>`;
+}
+function vsRangeTxt(p){const W=vsWindow(p);if(!W)return '';const A=vsList(p).filter(x=>{const t=+ioT(x.t);return t>=W.from&&t<=W.to;});if(!A.length)return '';
+  const rg=(f,l,u='')=>{const a=A.map(f).filter(v=>v!=null&&!isNaN(v));if(!a.length)return '';const lo=Math.min(...a),hi=Math.max(...a);return `${l} ${fmtN(lo)}${hi!==lo?'–'+fmtN(hi):''}${u}`;};
+  return `Vital sign（${ioLocal(new Date(W.from)).slice(5)}～${ioLocal(new Date(W.to)).slice(5)}，${A.length} 筆）：`+[rg(x=>x.BT,'BT'),rg(x=>x.HR,'HR'),rg(x=>x.RR,'RR'),rg(x=>x.SpO2,'SpO2','%'),rg(x=>{const b=vsBP(x);return b&&b.s;},'SBP'),rg(x=>{const b=vsBP(x);return b&&b.m;},'MAP'),rg(x=>x.CVP,'CVP'),rg(x=>x.FS,'F/S')].filter(Boolean).join('，');}
+function renderVSTab(p,ro){const c=vsCard(p,ro);if(!c)return insGlyCard(p)||'<div class="todo">尚無生命徵象。用「一鍵貼上」貼上護理記錄後顯示。</div>';return vsRangeCard(p)+vsChart(p)+insGlyCard(p)+vsRefCard(p)+c;}
 /* ===== 利尿劑劑量趨勢（依醫囑起迄推算每日劑量；I/O 日＝07:00 至隔日 07:00） ===== */
 const DIU_GEN=/(furosemide|bumetanide|torsemide|hydrochlorothiazide|chlorothiazide|indapamide|metolazone|chlorthalidone|spironolactone|eplerenone|amiloride|triamterene|acetazolamide|tolvaptan)\s*([\d.]+)\s*mg/i;
 function diuMgPer(name,unit){const t=String(name||'');const cg=t.match(DIU_GEN);if(cg&&/\+|\//.test(t.replace(/mg\s*\/\s*(tab|cap|amp|vial|mL|bot)/ig,'')))return +cg[2];
