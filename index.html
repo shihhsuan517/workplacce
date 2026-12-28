@@ -459,7 +459,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-28a';
+const APP_VER='2026-12-28b';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -6507,7 +6507,7 @@ function tpnParseLine(cur,raw,ctx){
 function ivfClean(n){return String(n||'').replace(/^\(?\s*change\s*to\s*/i,'').replace(/^\(?\s*補\s*\)\s*/,'').replace(/^\(補\)/,'').replace(/[,，\s]+$/,'').trim();}
 function ivfKey(n){return ivfClean(n).toLowerCase().replace(/[,，]?\s*\(?\s*dex\s*[:：]?\s*[\d.]+\s*%?\s*\)?\s*$/i,'').replace(/\s+/g,'').replace(/[,，]+$/,'');}
 const IVF_FLUID=/^(\d+\s*ml\s*)?(D\s*\d|D\/W|D\d+\.?\d*\s*s|Dex|Glucose|G\s*\/?\s*W|\d+\s*%\s*G|NaCl|N\/S|N\.S|NS\b|half|1\/2\s*S|D1\/2S|D0\.|D5|D10|Lactated|Ringer|LR\b|Taita|Bicarbonate|KCl|Albumin|Plasma|FFP|PRBC|Platelet)/i;
-const ivfIsDrug=n=>{const c=ivfClean(n);return !IVF_FLUID.test(c)&&/^[A-Za-z]/.test(c)&&!/heparin/i.test(c);};
+const ivfIsDrug=n=>{const c=ivfClean(n);return !pnDbKey(c)&&!IVF_FLUID.test(c)&&/^[A-Za-z]/.test(c)&&!/heparin/i.test(c);};
 const ivfDrugKey=n=>(ivfClean(n).toLowerCase().match(/^[a-z][a-z\-]+/)||[''])[0];
 const ivfHasRecipe=n=>/\d\s*(mg|mcg|ug|µg|u|units?)\b.*\bin\b/i.test(n)||/\(\s*total/i.test(n);
 // 藥物點滴的葡萄糖：稀釋液（D5W、D10W）體積 ÷ 總體積 × 濃度；NS 類為 0；查不到稀釋液回傳 null
@@ -6515,8 +6515,29 @@ function ivfDrugDex(n){const m=String(n).match(/\bin\s*(D\s*(\d+(?:\.\d+)?)\s*W|
   if(!m)return null;const pct=m[2]!=null?+m[2]:0;return pct*(+m[3])/(+m[4]);}
 // 普通 IV 混合液（例：D0.225s(500)+2pc 50% G/W）：基礎液體積與葡萄糖 %、每 PC 體積在成分表填入後自動算混合濃度
 // 內建成分（使用者在成分表填的值優先）
+// 本院 PN 成分表（每 1000 mL）：kcal、AA %、Dextrose %、Na／K／Mg／Ca mEq、P mmol、Acetate／Cl mEq、MVI mL、Zn mg、Trace element mL、Heparin u
+const PN_DB={"Standard":{kcal:1020,aa:4.25,dex:25,na:45,k:28,mg:10,ca:2,p:13.5,ace:0,cl:53.2,mvi:2.7,zn:2.8,te:0,hep:0},"Standard (A5D21)":{kcal:914,aa:5,dex:21,na:45,k:28,mg:10,ca:2,p:13.5,ace:0,cl:53.2,mvi:2.7,zn:2.8,te:0,hep:0},"High Nitrogen":{kcal:801,aa:6,dex:16.5,na:30,k:28,mg:10,ca:2,p:13.5,ace:0,cl:38.2,mvi:2.7,zn:2.8,te:0,hep:0},"Pediatric Standard":{kcal:704,aa:4,dex:16,na:50,k:30,mg:7,ca:15,p:7,ace:0,cl:70,mvi:1.33,zn:5,te:0,hep:0},"Hepatic (FK)":{kcal:926,aa:3.35,dex:23.3,na:30,k:28,mg:10,ca:2,p:13.5,ace:0,cl:38.2,mvi:2.7,zn:2.8,te:0,hep:0},"Hepatic (A4.5D18.5)(FK)":{kcal:809,aa:4.5,dex:18.5,na:30,k:28,mg:10,ca:2,p:13.5,ace:0,cl:38.2,mvi:2.7,zn:2.8,te:0,hep:0},"Hepatic (Otsuka)":{kcal:809,aa:4.5,dex:18.5,na:30,k:28,mg:10,ca:2,p:13.5,ace:0,cl:83.3,mvi:2.7,zn:2.8,te:0,hep:0},"Renal":{kcal:905,aa:3.5,dex:22.5,na:18,k:0,mg:0,ca:4,p:0,ace:0,cl:18,mvi:2.7,zn:1.1,te:0,hep:0},"Peripheral PN":{kcal:440,aa:2.5,dex:10,na:40,k:20,mg:4,ca:6,p:9,ace:0,cl:46.8,mvi:2.7,zn:2.8,te:0,hep:0},"Neonate PN":{kcal:440,aa:2.5,dex:10,na:40,k:20,mg:4,ca:20,p:9,ace:26,cl:20.8,mvi:1.33,zn:2.8,te:0,hep:500},"Neonate PN (A3.3)":{kcal:472,aa:3.3,dex:10,na:40,k:20,mg:4,ca:20,p:9,ace:26,cl:20.8,mvi:1.33,zn:2.8,te:0,hep:500},"Newborn Start":{kcal:370,aa:5,dex:5,na:0,k:0,mg:0,ca:40,p:0,ace:0,cl:0,mvi:1.33,zn:0,te:0,hep:500},"有機磷 Neonate PN":{kcal:440,aa:2.5,dex:10,na:40,k:20,mg:4,ca:40,p:15,ace:10,cl:20,mvi:1.33,zn:2.8,te:0,hep:500},"有機磷 Neonate PN (A3.3)":{kcal:472,aa:3.3,dex:10,na:40,k:20,mg:4,ca:40,p:15,ace:10,cl:20,mvi:1.33,zn:2.8,te:0,hep:500}};
+const PN_DB_COLS=[['kcal','Calories','kcal'],['aa','Amino acid','%'],['dex','Dextrose','%'],['na','Sodium','mEq'],['k','Potassium','mEq'],['mg','Magnesium','mEq'],['ca','Calcium','mEq'],['p','Phosphate','mmol'],['ace','Acetate','mEq'],['cl','Chloride','mEq'],['mvi','MVI（含 vit K）','mL'],['zn','Zinc','mg'],['te','Trace element','mL'],['hep','Heparin','u']];
+function pnDbKey(name){const t=String(name||'');if(!t)return null;if(PN_DB[t])return t;
+  if(/有機磷/.test(t))return /3\.3/.test(t)?'有機磷 Neonate PN (A3.3)':'有機磷 Neonate PN';
+  if(/^\s*\[?\s*N0\s*\]?\s*$|\bN0\b|newborn\s*start/i.test(t))return 'Newborn Start';
+  if(/^\s*A\s*3\.3\s*$|\bA\s*3\.3\b|AA\s*3\.3/i.test(t))return 'Neonate PN (A3.3)';
+  if(/neonate\s*PN|^\s*A\s*2\.5\s*$|AA\s*2\.5/i.test(t))return 'Neonate PN';
+  if(/peripheral|\bPPN\b/i.test(t))return 'Peripheral PN';
+  if(/renal/i.test(t))return 'Renal';
+  if(/hepatic/i.test(t))return /otsuka/i.test(t)?'Hepatic (Otsuka)':/4\.5|18\.5/.test(t)?'Hepatic (A4.5D18.5)(FK)':'Hepatic (FK)';
+  if(/pediatric|peds/i.test(t))return 'Pediatric Standard';
+  if(/high\s*nitrogen/i.test(t))return 'High Nitrogen';
+  if(/A5\s*D21/i.test(t))return 'Standard (A5D21)';
+  if(/^\s*standard\b/i.test(t))return 'Standard';
+  return null;}
+// PN 實際組成：成分表 + 特調覆蓋（特調的 Na、K、Ca、P、Mg、Ace、Cl、Zn、Dex 取代成分表數值）
+function pnComp(pn){if(!pn)return null;const k=pnDbKey(pn.key)||pnDbKey(pn.label);const B=k?Object.assign({},PN_DB[k]):null;const sp=pn.spec||{};
+  if(!B&&!Object.keys(sp).length)return null;const C=B||{};const map={Na:'na',K:'k',Ca:'ca',P:'p',Mg:'mg',Ace:'ace',Cl:'cl',Zn:'zn',Dex:'dex'};const over=[];
+  Object.entries(map).forEach(([a,b])=>{if(sp[a]!=null){if(C[b]!==sp[a])over.push(a);C[b]=sp[a];}});
+  if(C.aa!=null&&C.dex!=null)C.kcalCalc=C.aa*40+C.dex*34;return {key:k,c:C,over};}
 const PN_BUILTIN={'D0.225s':{dex:5,note:'5% 葡萄糖＋0.225% NaCl'},'50% G/W':{pcml:20,note:'每 PC 20 mL'}};
-function pnv(prod,k,f){if(f==='dex'){const P0=prod[k];if(!(P0&&P0.dex!=null&&P0.dex!=='')&&/^\s*D\s*(0\.225|0\.45|0\.33|1\/2|1\/3|1\/4)\s*S\s*(\(\s*\d+\s*(ml)?\s*\))?\s*$/i.test(String(k)))return 5;}const P=prod[k];if(P&&P[f]!=null&&P[f]!=='')return +P[f];const B=PN_BUILTIN[k]||PN_BUILTIN[Object.keys(PN_BUILTIN).find(x=>x.toLowerCase()===String(k).toLowerCase())];return B&&B[f]!=null?+B[f]:null;}
+function pnv(prod,k,f){if(f==='dex'){const P0=prod[k];if(!(P0&&P0.dex!=null&&P0.dex!=='')&&/^\s*D\s*(0\.225|0\.45|0\.33|1\/2|1\/3|1\/4)\s*S\s*(\(\s*\d+\s*(ml)?\s*\))?\s*$/i.test(String(k)))return 5;}const P=prod[k];if(P&&P[f]!=null&&P[f]!=='')return +P[f];if(f==='aa'||f==='dex'){const dk=pnDbKey(k);if(dk&&PN_DB[dk][f]!=null)return PN_DB[dk][f];}const B=PN_BUILTIN[k]||PN_BUILTIN[Object.keys(PN_BUILTIN).find(x=>x.toLowerCase()===String(k).toLowerCase())];return B&&B[f]!=null?+B[f]:null;}
 function tpnMix(name){const t=String(name||'').trim(),m=t.match(/^(.+?)\s*\(\s*(\d+(?:\.\d+)?)\s*(?:ml)?\s*\)\s*(\+.+)$/i);if(!m)return null;
   const adds=[];const re=/\+\s*([\d.]+(?:\/\d+)?)\s*(?:pc|amp|vial|支)\s*([\d.]+)\s*%\s*G\s*\/?\s*W/gi;let a,len=0;while((a=re.exec(m[3]))){const n=/\//.test(a[1])?a[1].split('/').reduce((x,y)=>x/y):+a[1];adds.push({n,pct:+a[2],key:`${+a[2]}% G/W`});len+=a[0].length;}
   if(!adds.length||m[3].replace(/\s/g,'').length>len+2)return null;return {base:m[1].trim(),vol:+m[2],adds};}
@@ -6524,7 +6545,7 @@ function tpnDexBase(prod,name){const pv=pnv(prod,name,'dex');if(pv!=null)return 
 function tpnMixCalc(prod,name){const x=tpnMix(name);if(!x)return null;const bd=tpnDexBase(prod,x.base);let g=bd==null?null:x.vol*bd/100,v=x.vol;const miss=[];if(bd==null)miss.push(`${x.base} 的 Dextrose %`);
   x.adds.forEach(a=>{const ml=pnv(prod,a.key,'pcml');if(ml==null){miss.push(`${a.key} 每 PC mL`);return;}v+=a.n*ml;if(g!=null)g+=a.n*ml*a.pct/100;});
   return {x,miss,pct:miss.length?null:g/v*100,g,v};}
-function tpnDexOf(prod,name){const P=prod[name];if(P&&P.dex!=null&&P.dex!=='')return +P.dex;if(ivfIsDrug(name)){const d=ivfDrugDex(name);return d;}const c=tpnMixCalc(prod,name);if(c)return c.pct;return tpnDexBase(prod,name);}
+function tpnDexOf(prod,name){const P=prod[name];if(P&&P.dex!=null&&P.dex!=='')return +P.dex;{const dk=pnDbKey(name);if(dk&&PN_DB[dk].dex!=null)return PN_DB[dk].dex;}if(ivfIsDrug(name)){const d=ivfDrugDex(name);return d;}const c=tpnMixCalc(prod,name);if(c)return c.pct;return tpnDexBase(prod,name);}
 function tpnOf(p){
   const srcs=(p&&p.orderSources)||[];if(!srcs.length)return null;
   const sig=srcs.length+':'+srcs.reduce((a,x)=>a+x.text.length,0)+':'+(p.wt||'')+':'+JSON.stringify(S.data&&S.data.settings&&S.data.settings.pnProd||{});
@@ -6589,6 +6610,9 @@ function tpnOf(p){
     let dexG=0,dexKnown=true,dexAny=false;
     const dexOf=name=>tpnDexOf(prod,name);
     const pnDex=r.pn?(r.pn.spec&&r.pn.spec.Dex!=null?r.pn.spec.Dex:dexOf(r.pn.key||r.pn.label)):null;c.pnDex=pnDex;
+    c.pnComp=r.pn?pnComp(r.pn):null;
+    if(c.pnComp&&c.vol.pn&&wt){const C=c.pnComp.c,L=c.vol.pn/1000/wt,o={};['na','k','mg','ca','p','ace','cl','zn','mvi'].forEach(x=>{if(C[x]!=null)o[x]=C[x]*L;});if(C.hep!=null)o.hepDay=C.hep*c.vol.pn/1000;
+      if(o.ca!=null&&o.p)o.caP=(o.ca/2)/o.p;c.pnLyte=o;}
     if(c.vol.pn){const d=pnDex;if(d==null)dexKnown=false;else{dexG+=c.vol.pn*d/100;dexAny=true;}}
     if(c.vol.keep){const d=dexOf(r.keepType);if(d==null)dexKnown=false;else{dexG+=c.vol.keep*d/100;dexAny=true;}}
     let drugG=0;const drugUnk=[];c.dexMiss=[];
@@ -6860,7 +6884,8 @@ function renderTPN(p,ro){
     <div class="grid tpnkv" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:4px 18px;margin-top:6px">
     ${kv('計算體重',last.bw?`${last.bw} g${parseFloat(p.wt)?` <span class="small mute">（目前 ${fmtN(parseFloat(p.wt)*1000)} g）</span>`:''}`:'—')}
     ${kv('TDF',last.tdf?`<b>${last.tdf.mlkg}</b> mL/kg/day = ${c.tdf?fmtN(+c.tdf.toFixed(1)):'—'} mL${last.tdf.mod?` <span class="small mute">${esc(last.tdf.mod)}</span>`:''}`:'—')}
-    ${kv('PN',last.pn?`${esc(last.pn.key||last.pn.label||'TPN')}${Object.keys(last.pn.spec||{}).length?` <span class="small mute">特調 ${esc(specTxt(last.pn.spec))}</span>`:''}${last.pn.fill?' <span class="tag t-reg">補不足</span>':''}`:'—')}
+    ${kv('PN',last.pn?`${esc(last.pn.key||last.pn.label||'TPN')}${Object.keys(last.pn.spec||{}).length?` <span class="small mute">特調 ${esc(specTxt(last.pn.spec))}</span>`:''}${last.pn.fill?' <span class="tag t-reg">補不足</span>':''}${c.pnComp&&c.pnComp.key?`<div class="small mute">本院成分表：${esc(c.pnComp.key)}・AA ${c.pnComp.c.aa}%・Dex ${c.pnComp.c.dex}%${c.pnComp.over.length?`（特調覆蓋 ${esc(c.pnComp.over.join('、'))}）`:''}・${fmtN(Math.round(c.pnComp.c.kcalCalc))} kcal/L</div>`:''}`:'—')}
+    ${c.pnLyte?kv('PN 電解質',(()=>{const L=c.pnLyte,f=(v,d=2)=>v==null?'—':(+v).toFixed(d);return `<span class="small">Na ${f(L.na)}・K ${f(L.k)}・Ca ${f(L.ca)} mEq（${f(L.ca/2)} mmol）・P ${f(L.p)} mmol・Mg ${f(L.mg)} mEq・Ace ${f(L.ace)}・Cl ${f(L.cl)} mEq／kg／天${L.caP!=null?`<br>Ca:P 莫耳比 <b>${f(L.caP)}</b>`:''}${L.zn!=null?`・Zn ${f(L.zn*1000,0)} µg/kg`:''}${L.mvi!=null?`・MVI ${f(L.mvi)} mL/kg`:''}${L.hepDay?`・Heparin ${f(L.hepDay,0)} u/天`:''}<br><span class="mute">只計 PN，不含其他輸液</span></span>`;})()):''}
     ${kv('AA',last.pn?`<b>${last.pn.aa??'—'}</b> g/kg/day @ ${last.pn.rate??'—'} mL/hr${c.aaPct?` <span class="small mute">≈ ${c.aaPct.toFixed(2)}%</span>`:''}`:'—')}
     ${kv('脂肪',last.lipid?`<b>${last.lipid.g??'—'}</b> g/kg/day @ ${last.lipid.rate} mL/hr × ${last.lipid.hrs}h <span class="small mute">${c.lipHr?c.lipHr.toFixed(3)+' g/kg/hr':''}</span>`:'—')}
     ${kv('其他輸液',[last.keepRate?`${esc(last.keepType||'普通 IV')} ${last.keepRate} mL/hr`:'',...(last.others||[]).map(o=>`${esc(o.name)} ${o.rate} mL/hr`)].filter(Boolean).join('<br>')||'—')}
@@ -6912,7 +6937,8 @@ function renderTPN(p,ro){
     ${need.length?tbl(need):'<div class="small mute">目前品項都可自動判讀。</div>'}
     ${auto.length?`<details style="margin-top:8px"><summary class="small mute" style="cursor:pointer">自動判讀的品項（${auto.length}）：名稱寫明濃度、內建或由組成計算，通常不需填</summary>${tbl(auto)}</details>`:''}
     ${drugs.length?`<details style="margin-top:6px"><summary class="small mute" style="cursor:pointer">藥物點滴（${drugs.length}）：依配法的稀釋液計算葡萄糖，不需填</summary><div class="small" style="margin-top:4px">${drugs.map(k=>{const d=ivfDrugDex(k);return `<div>${esc(k)}：${d!=null?`<b>${fmtN(+d.toFixed(2))}%</b>`:'<span class="under">醫囑未寫配法，GIR 不含此項</span>'}</div>`;}).join('')}</div></details>`:''}
-    <div class="small mute" style="margin-top:6px">名稱寫明濃度者（D10W、Dex 12.5%、(Dex13)）自動判讀；D0.225s、D0.45s 等內建葡萄糖 5%。混合液（如 D0.225s(500)+2pc 50% G/W）自動算混合濃度。藥物點滴依「in D5W x mL (total y mL)」計算。自行填入的數值會覆蓋自動值。</div></div>`;
+    <details style="margin-top:6px"><summary class="small mute" style="cursor:pointer">本院 PN 成分表（每 1000 mL，${Object.keys(PN_DB).length} 種）：已內建，醫囑的特調數值會覆蓋</summary><div class="tblwrap" style="margin-top:4px"><table class="tbl small"><thead><tr><th>每 1000 mL</th><th>單位</th>${Object.keys(PN_DB).map(k=>`<th style="white-space:nowrap">${esc(k)}</th>`).join('')}</tr></thead><tbody>${PN_DB_COLS.map(([f,l,u])=>`<tr><td>${l}</td><td class="mute">${u}</td>${Object.values(PN_DB).map(v=>`<td class="num">${v[f]}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>
+    <div class="small mute" style="margin-top:6px">PN 對照：N0＝Newborn Start；A3.3＝Neonate PN (A3.3)；有機磷 PN 依名稱。名稱寫明濃度者（D10W、Dex 12.5%、(Dex13)）自動判讀；D0.225s、D0.45s 等內建葡萄糖 5%。混合液（如 D0.225s(500)+2pc 50% G/W）自動算混合濃度。藥物點滴依「in D5W x mL (total y mL)」計算。自行填入的數值會覆蓋自動值。</div></div>`;
   h+=feedCard(p);
   return h;
 }
