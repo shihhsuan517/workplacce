@@ -459,7 +459,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-28c';
+const APP_VER='2026-12-28d';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -2717,7 +2717,11 @@ let _pkT=null;
 function closePaste(){$('pasteOv').classList.add('hidden');$('pasteText').value='';$('pasteKind').innerHTML='';$('pastePreview').innerHTML='';lastParse=null;}
 
 /* ===== 多病人去識別摘要匯出（沿用 AI 判讀包的去識別與內容設定，不含 AI 提問） ===== */
-S.expUI={sel:null,fmt:'md'};
+S.expUI={sel:null,fmt:'md',aiQ:0};
+// 多病人＋AI 提問：各病人資料依序排列，提問只放一次（有兒科病人時用兒科版本）
+function aiQBlock(sel){const rep=sel.find(p=>p.template==='peds')||sel[0];if(!rep)return '';const t=aiPack(rep,false);const i=t.indexOf('\n---\n## 請協助判讀');return i>=0?t.slice(i):'';}
+function multiAiTxt(sel,mark){const body=sel.map(p=>sumPack(p,mark)).join('\n\n---\n\n');
+  return `以下共 ${sel.length} 位病人（${sel.map(p=>p.bed||'未填床號').join('、')}）的去識別資料。請「逐一」依最後的問題判讀，每位病人分開回答，並以床號當小標題；資料不足的地方請直接說明。\n\n---\n\n${body}${aiQBlock(sel).replace('## 請協助判讀','## 請協助判讀（以下問題適用於上面每一位病人）')}`;}
 function sumPack(p,mark){
   let t=aiPack(p,mark);const i=t.indexOf('\n---\n## 請協助判讀');if(i>=0)t=t.slice(0,i);
   return t.replace(/｜AI 判讀包/,'｜病患摘要').replace(/\s+$/,'');
@@ -2726,36 +2730,38 @@ function expPatients(){return sortedPatients();}
 function renderExport(){
   const P=expPatients(),U=S.expUI;if(!U.sel)U.sel=new Set(P.map(p=>p.id));
   const sel=P.filter(p=>U.sel.has(p.id));
-  const pv=sel.map(p=>sumPack(p,true)).join('\n\n---\n\n');const nRed=(pv.match(/\u0001/g)||[]).length;
+  const aiQ=!STUDENT&&U.aiQ;const pv=aiQ?(sel.length?multiAiTxt(sel,true):''):sel.map(p=>sumPack(p,true)).join('\n\n---\n\n');const nRed=(pv.match(/\u0001/g)||[]).length;
   const noBed=sel.filter(p=>!p.bed).length;
   const cb=(k,t)=>`<label class="small" style="display:inline-flex;align-items:center;gap:4px;margin:3px 10px 3px 0"><input type="checkbox" style="width:auto" data-expmod="${k}" ${S.aiUI.mods[k]?'checked':''}> ${t}</label>`;
-  $('expBox').innerHTML=`<div class="row" style="justify-content:space-between"><h3 style="margin:0">匯出去識別摘要</h3><button class="ghost" id="expClose">✕</button></div>
+  $('expBox').innerHTML=`<div class="row" style="justify-content:space-between"><h3 style="margin:0">${aiQ?'多位病人 AI 判讀包':'匯出去識別摘要'}</h3><button class="ghost" id="expClose">✕</button></div>
     <div class="small mute" style="margin:4px 0 10px">以床號為代號、日期改為住院第幾天（HD）；不含姓名、病歷號、主治與醫護人員。內容選項與「AI 判讀包」分頁共用。</div>
     <div class="card" style="margin:0 0 10px"><div class="row" style="justify-content:space-between"><b>病人（已選 ${sel.length}／${P.length}）</b><span><button class="small" id="expAll">全選</button> <button class="small" id="expNone">全不選</button></span></div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 12px;margin-top:6px">${P.map(p=>`<label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" style="width:auto" data-expp="${p.id}" ${U.sel.has(p.id)?'checked':''}> <b>${esc(p.bed||'（未填床號）')}</b> <span class="small mute">${esc(p.code||'')}</span></label>`).join('')}</div>
       ${noBed?`<div class="small under" style="margin-top:6px">⚠ ${noBed} 位未填床號，摘要中無法區分，建議先補床號。</div>`:''}</div>
     <div class="card" style="margin:0 0 10px"><b class="small">內容</b><div>${AI_MODS.map(([k,t])=>cb(k,t)).join('')}</div>
       <div class="row" style="margin-top:6px"><select id="expDetail" style="width:auto"><option value="brief" ${S.aiUI.detail==='brief'?'selected':''}>精簡（查房用）</option><option value="full" ${S.aiUI.detail==='full'?'selected':''}>完整</option></select>
-      <span style="flex:1"></span><span class="small mute">約 ${pv.length.toLocaleString()} 字・自由文字遮蔽 ${nRed} 處</span>
+      ${STUDENT?'':`<label class="small" style="display:inline-flex;align-items:center;gap:4px;margin-left:10px"><input type="checkbox" style="width:auto" id="expAiQ" ${aiQ?'checked':''}> 附上 AI 判讀提問</label>`}
+      <span style="flex:1"></span><span class="small mute">約 ${pv.length.toLocaleString()} 字・自由文字遮蔽 ${nRed} 處${pv.length>60000?'・<span class="under">內容較長，建議分批或改用「精簡」</span>':''}</span>
       <button id="expPrint" ${sel.length?'':'disabled'}>列印／存 PDF</button><button id="expDl" ${sel.length?'':'disabled'}>下載 .md</button><button class="pri" id="expCopy" ${sel.length?'':'disabled'}>複製</button></div></div>
     <details open><summary class="small" style="cursor:pointer;font-weight:700">預覽（<mark>標色</mark>為自動遮蔽處；匯出前請再看一次）</summary>
       <pre style="white-space:pre-wrap;font-size:12.5px;max-height:46vh;overflow:auto;background:var(--bg);padding:10px;border-radius:8px;border:1px solid var(--line)">${esc(pv).replace(/\u0001/g,'<mark>').replace(/\u0002/g,'</mark>')||'（未選病人）'}</pre></details>`;
-  const txt=()=>sel.map(p=>sumPack(p,false)).join('\n\n---\n\n');
+  const txt=()=>aiQ?multiAiTxt(sel,false):sel.map(p=>sumPack(p,false)).join('\n\n---\n\n');
+  if($('expAiQ'))$('expAiQ').onchange=e=>{U.aiQ=e.target.checked?1:0;renderExport();};
   $('expClose').onclick=()=>$('expOv').classList.add('hidden');
   $('expAll').onclick=()=>{U.sel=new Set(P.map(p=>p.id));renderExport();};
   $('expNone').onclick=()=>{U.sel=new Set();renderExport();};
   document.querySelectorAll('[data-expp]').forEach(el=>el.onchange=()=>{el.checked?U.sel.add(el.dataset.expp):U.sel.delete(el.dataset.expp);renderExport();});
   document.querySelectorAll('[data-expmod]').forEach(el=>el.onchange=()=>{S.aiUI.mods[el.dataset.expmod]=el.checked?1:0;renderExport();});
   $('expDetail').onchange=e=>{S.aiUI.detail=e.target.value;renderExport();};
-  $('expCopy').onclick=()=>copyMsg(txt(),`已複製 ${sel.length} 位病人摘要`);
-  const fname=ext=>`病患摘要_${sel.length}人_${ymd()}.${ext}`;
+  $('expCopy').onclick=()=>copyMsg(txt(),aiQ?`已複製 ${sel.length} 位病人 AI 判讀包`:`已複製 ${sel.length} 位病人摘要`);
+  const fname=ext=>`${aiQ?'AI判讀包':'病患摘要'}_${sel.length}人_${ymd()}.${ext}`;
   $('expDl').onclick=()=>{const t=txt();if(IS_IOS){downloadText(t,fname('md'));return;}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/markdown'}));a.download=fname('md');document.body.appendChild(a);a.click();a.remove();};
   $('expPrint').onclick=()=>{const t=txt();const f=document.createElement('iframe');f.style.cssText='position:fixed;width:0;height:0;border:0';document.body.appendChild(f);
     const body=t.split('\n\n---\n\n').map(x=>`<section>${esc(x).replace(/^# (.*)$/m,'<h1>$1</h1>').replace(/^## (.*)$/gm,'<h2>$1</h2>').replace(/^### (.*)$/gm,'<h3>$1</h3>')}</section>`).join('');
     f.contentDocument.write(`<!doctype html><meta charset="utf-8"><title>${fname('pdf')}</title><style>body{font:12px/1.5 system-ui,'Noto Sans TC',sans-serif;white-space:pre-wrap;margin:14mm}h1{font-size:16px;margin:0 0 4px}h2{font-size:13px;margin:8px 0 2px;border-bottom:1px solid #ccc}h3{font-size:12px;margin:6px 0 2px}section{page-break-after:always}section:last-child{page-break-after:auto}</style>${body}`);
     f.contentDocument.close();setTimeout(()=>{f.contentWindow.focus();f.contentWindow.print();setTimeout(()=>f.remove(),1500);},200);};
 }
-$('btnExportSum').onclick=()=>{if(!S.data||!S.data.patients.length){toast('目前沒有病人');return;}S.expUI.sel=null;renderExport();$('expOv').classList.remove('hidden');};
+$('btnExportSum').onclick=()=>{if(!S.data||!S.data.patients.length){toast('目前沒有病人');return;}S.expUI.sel=null;S.expUI.aiQ=0;renderExport();$('expOv').classList.remove('hidden');};
 $('btnPaste').onclick=()=>openPaste(null);
 $('btnClosePaste').onclick=closePaste;
 $('pasteText').addEventListener('input',()=>{clearTimeout(_pkT);_pkT=setTimeout(()=>{const k=pasteKind($('pasteText').value);$('pasteKind').innerHTML=k?`判斷為：<b>${k}</b>　<span class="mute">不對的話請確認是否複製完整</span>`:'';},250);});
@@ -8123,7 +8129,7 @@ function renderAI(p,ro){
     <div class="small" style="margin-top:6px"><b>自由文字</b>（預設不帶；勾選後會自動遮蔽姓名、代號、院所與日期）</div><div>${cb('free','adm','入院紀錄（不含一般資料、家族史、個人史）')}${cb('free','progSO','最新病程 S／O')}${cb('free','progP','最新病程 P＋主治意見')}</div>
     <div class="row" style="margin-top:8px"><select id="aiDetail" style="width:auto"><option value="brief" ${U.detail==='brief'?'selected':''}>精簡（查房用）</option><option value="full" ${U.detail==='full'?'selected':''}>完整</option></select>
       <span style="flex:1"></span><span class="small mute">約 ${pv.length.toLocaleString()} 字・自由文字遮蔽 ${nRed} 處</span>
-      <button id="btnAiDl">下載 .md</button><button class="pri" id="btnAiCopy">複製判讀包</button></div>
+      <button id="btnAiMulti" title="勾選多位病人，一次複製">多位病人…</button><button id="btnAiDl">下載 .md</button><button class="pri" id="btnAiCopy">複製判讀包</button></div>
     <details style="margin-top:10px" open><summary class="small" style="cursor:pointer;font-weight:700">預覽（<mark>標色</mark>為自動遮蔽處；送出前請再看一次）</summary>
       <pre style="white-space:pre-wrap;font-size:12.5px;max-height:520px;overflow:auto;background:var(--bg);padding:10px;border-radius:8px;border:1px solid var(--line)">${html}</pre></details></div>`;
   const A=aiStore(p).slice().sort((a,b)=>b.at.localeCompare(a.at));
@@ -8140,6 +8146,7 @@ function bindAI(p,ro){
   document.querySelectorAll('[data-aiopt]').forEach(el=>el.onchange=()=>{const [g,k]=el.dataset.aiopt.split('.');S.aiUI[g][k]=el.checked?1:0;renderMain();});
   if($('aiDetail'))$('aiDetail').onchange=e=>{S.aiUI.detail=e.target.value;renderMain();};
   if($('btnAiCopy'))$('btnAiCopy').onclick=()=>copyMsg(aiPack(p,false),'已複製 AI 判讀包');
+  if($('btnAiMulti'))$('btnAiMulti').onclick=()=>{S.expUI.sel=new Set([p.id]);S.expUI.aiQ=1;renderExport();$('expOv').classList.remove('hidden');};
   if($('btnAiDl'))$('btnAiDl').onclick=()=>{const t=aiPack(p,false),n=`AI判讀包_${safeName(p.bed||'patient')}_HD${hdN(p,new Date())}.md`;
     if(IS_IOS){downloadText(t,n);return;}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/markdown'}));a.download=n;document.body.appendChild(a);a.click();a.remove();};
   if(ro)return;
