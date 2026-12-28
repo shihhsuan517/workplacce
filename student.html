@@ -459,7 +459,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-28b';
+const APP_VER='2026-12-28c';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -6597,7 +6597,6 @@ function tpnOf(p){
       c.aaG=r.pn.aa*wt;
       if(c.vol.pn){c.aaPct=c.aaG/c.vol.pn*100;const P=prod[r.pn.key]||{};const exp=P.aa!=null&&P.aa!==''?+P.aa:(/3\.3/.test(r.pn.key)?3.3:null);
         if(exp&&Math.abs(c.aaPct-exp)/exp>0.1)c.flags.push(['warn',`PN 流速換算 AA 濃度 ${c.aaPct.toFixed(2)}%，與 ${r.pn.key} 的 ${exp}% 不符`]);}
-      if(r.pn.aa>4)c.flags.push(['warn',`AA ${r.pn.aa} g/kg/day 超過 4`]);
       c.kcalAA=r.pn.aa*4;
     }
     if(wt&&r.lipid&&r.lipid.g!=null){
@@ -6636,10 +6635,10 @@ const hasTPN=p=>{const R=tpnOf(p);return !!(R&&R.rows.length);};
 function tpnLabsFor(p,r){
   if(!hasLabs(p))return [];
   const from=tSk(new Date(+r.t-864e5)),endT=Math.min(r.next_t?+r.next_t:Infinity,+r.t+864e5),to=isFinite(endT)?tSk(new Date(endT)):'999999999999';
-  const K=[['TG','72-310',v=>v>265],['BUN','72-307',v=>v>25],['Glu','72-314',v=>v>180||v<45],['Na','72-355',v=>v<133||v>148],['K','72-356',v=>v<3.5||v>6],['Ca','72-327',v=>v<8||v>11],['P','72-329',v=>v<4||v>8],['Mg','72-343',v=>v>2.5],['D-Bil','72-366',v=>v>=1]];
-  return K.map(([n,code,bad])=>{const its=Object.values(p.labs.items).filter(it=>it.code===code);let best=null;
+  const K=[['TG','72-310'],['BUN','72-307'],['Glu','72-314'],['Na','72-355'],['K','72-356'],['Ca','72-327'],['P','72-329'],['Mg','72-343'],['D-Bil','72-366']];
+  return K.map(([n,code])=>{const its=Object.values(p.labs.items).filter(it=>it.code===code);let best=null;
     its.forEach(it=>Object.entries(it.vals).forEach(([sk,v])=>{const s=sk.padEnd(12,'0');if(s>=from&&s<to&&(!best||sk>best.sk))best={sk,v};}));
-    if(!best)return null;const num=labNum(best.v);return {n,val:String(best.v.value).replace(/\s*\(.*?\)/g,''),sk:best.sk,bad:!isNaN(num)&&bad(num)};}).filter(Boolean);
+    if(!best)return null;return {n,val:String(best.v.value).replace(/\s*\(.*?\)/g,'')+(best.v.flag?' '+best.v.flag:''),sk:best.sk,bad:false};}).filter(Boolean);
 }
 function tpnLine(r){
   const c=r.calc,a=[];
@@ -6830,6 +6829,7 @@ function nutBUN(p,D){if(!hasLabs(p))return [];const out=[];const bun=Object.valu
   bun.forEach(it=>Object.entries(it.vals).forEach(([sk,v])=>{const n=labNum(v);if(n!==n)return;const T=tsOf(sk),day=ymdOf(new Date(T));const cr=abNear(p,'72-333',sk,24);
     const crT=cr?tsOf(cr.sk):T,next=cr?crAll.find(x=>x.t>crT+6*36e5&&x.t<=crT+10*864e5):null,prev=cr?crAll.filter(x=>x.t<crT-6*36e5&&x.t>=crT-7*864e5).slice(-1)[0]:null;const dol=nutDol(p,day);const d=D.find(x=>x.day===day);
     let st='';if(dol!=null&&dol<=14)st='受腎臟影響（出生 14 天內），暫不判讀';else if(cr&&next&&next.v<cr.v*0.9)st=`受腎臟影響（Cr ${cr.v}→之後 ${next.v}，仍在下降），暫不判讀`;else if(cr&&!next&&prev&&cr.v<prev.v*0.9)st=`受腎臟影響（Cr ${prev.v}→${cr.v} 仍在下降），暫不判讀`;else if(!cr)st='缺 Cr，無法判斷腎功能是否穩定';
+    else if(!(d&&d.keys&&d.keys.includes('HMF')))st='未使用母乳添加劑（HMF），不判讀';
     else st=n<10?'&lt;10：蛋白可能不足（EMBA 調整式強化：提高一級）':n<=16?'10–16：維持':'&gt;16：先查熱量不足、脫水、異化、腎功能，再考慮蛋白過多';
     out.push({sk,day,dol,bun:n,cr:cr?cr.v:null,prot:d&&d.protKg,kcal:d&&d.kcalKg,st});}));
   return out.sort((a,b)=>b.sk.localeCompare(a.sk));}
@@ -6900,7 +6900,7 @@ function renderTPN(p,ro){
   // TPN routine 提醒
   const tg=hasLabs(p)?latestLab(p,'72-310'):null;
   if(last.lipid&&last.lipid.g){const days=tg?Math.floor((Date.parse(ymd())-Date.parse(skDate(tg.sk)))/864e5):null;
-    h+=`<div class="notice ${days==null||days>7?'warn':''}" style="margin-bottom:12px">TPN routine：${tg?`最近 TG ${esc(String(tg.value))}（${skMD(tg.sk)}，${days} 天前）`:'尚無 TG 檢驗'}${days==null||days>7?'，使用脂肪中，建議每週追蹤 TG／BUN／電解質／肝功能':''}</div>`;}
+    h+=`<div class="notice" style="margin-bottom:12px">TPN routine：${tg?`最近 TG ${esc(String(tg.value))}（${skMD(tg.sk)}，${days} 天前）`:'尚無 TG 檢驗'}</div>`;}
   h+=girCalcCard(p,last);
   h+=girChart(rows,p);
   h+=`<div class="card"><h3>AA／脂肪進展</h3>${tpnChart(rows,p)||'<div class="small mute">至少兩筆處方後顯示</div>'}</div>`;
