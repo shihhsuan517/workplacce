@@ -459,7 +459,7 @@ $('btnOpen').onclick=async()=>{
     catch(e){/* 取消 */}
   } else {$('fileInput').dataset.purpose='work';$('fileInput').click();}
 };
-const APP_VER='2026-12-24a';
+const APP_VER='2026-12-28a';
 function readFileText(f){
   if(f.text)return f.text();
   return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('讀取失敗'));r.readAsText(f);});
@@ -6456,7 +6456,7 @@ function tpnProdKey(label){
   const m=t.match(/(Neonate PN|Newborn start|Pediatric PN|Peripheral TPN)/i);if(m)return m[1];
   return '';
 }
-function tpnSpec(t){const o={};(String(t).match(/\b(Na|K|Ca|P|Mg|ACE|Zn|Cl)\s*[:：]\s*([\d.]+)/gi)||[]).forEach(x=>{const m=x.match(/(\w+)\s*[:：]\s*([\d.]+)/);o[m[1].toUpperCase()==='ACE'?'Ace':m[1].charAt(0).toUpperCase()+m[1].slice(1).toLowerCase()]=+m[2];});return o;}
+function tpnSpec(t){const o={};(String(t).match(/\b(Na|K|Ca|P|Mg|ACE|Zn|Cl|Dex|Kcal)\s*[:：]\s*([\d.]+)/gi)||[]).forEach(x=>{const m=x.match(/(\w+)\s*[:：]\s*([\d.]+)/);o[m[1].toUpperCase()==='ACE'?'Ace':m[1].charAt(0).toUpperCase()+m[1].slice(1).toLowerCase()]=+m[2];});return o;}
 const specTxt=o=>Object.entries(o||{}).map(([k,v])=>k+' '+v).join('／');
 function tpnDiet(t){
   const r={text:t.replace(/^Diet\s*[:：]?\s*\(?\s*(?:Diet\s*[:：]\s*)?/i,'').replace(/\)\s*$/,'').trim(),ml:0,noIO:/不入\s*I\/?O/i.test(t)};
@@ -6472,11 +6472,12 @@ function tpnParseLine(cur,raw,ctx){
   if((m=t.match(/^BW\s*[:：]\s*([\d.]+)\s*(g|kg)?/i))){cur.bw=m[2]&&m[2].toLowerCase()==='kg'?+m[1]*1000:+m[1];return 'bw';}
   if(/Total daily fluid/i.test(t)){m=t.match(/Total daily fluid\s*([^:：]*)[:：]\s*([\d.]+)\s*ml\s*\/\s*kg\s*\/\s*day\s*(\([^)]*\))?\s*(?:=\s*(?:total\s*)?([\d.]+)\s*ml)?/i);
     if(m){cur.tdf={mlkg:+m[2],total:m[4]?+m[4]:null,mod:((m[1]||'')+' '+(m[3]||'')).replace(/\s+/g,' ').trim().replace(/^\(([^()]*)\)$/,'$1')};}return 'tdf';}
+  if((m=t.match(/^GIR\s*[:：]\s*~?\s*([\d.]+)/i))){cur.girOrd=+m[1];return 'girord';}
   if(/^Diet\b/i.test(t)){cur.diet=tpnDiet(t);return 'diet';}
   if(/此病人普通IV種類為/.test(t)){cur.keepType=t.split(/種類為\s*[:：]?/)[1].replace(/^\s*change to\s*/i,'').trim();return 'keeptype';}
   if((m=t.match(/Keep\s*普通\s*IV\s*fluid\s*[:：]?\s*([\d.]+)\s*ml\s*\/\s*hr/i))){cur.keepRate=+m[1];return 'keep';}
   if(/\b(SMOF|lipid|Intralipid|Omegaven|Lipofundin|Clinolipid)/i.test(t)&&/g\s*\/\s*kg/i.test(t)){
-    const g=t.match(/([\d.]+)\s*g\s*\/\s*kg\s*\/\s*day/i),r=t.match(/=\s*([\d.]+)\s*ml\s*\/\s*hr/i),h=t.match(/run\s*([\d.]+)\s*hrs?/i);
+    const g=t.match(/([\d.]+)\s*g\s*\/\s*kg\s*\/\s*day/i),r=t.match(/=\s*([\d.]+)\s*ml\s*\/\s*hr/i),h=t.match(/(?:run|x|×|over)\s*([\d.]+)\s*(?:hrs?|hours?|小時)/i);
     cur.lipid={name:(t.match(/\b(SMOF\w*|Intralipid|Omegaven|Lipofundin|Clinolipid)/i)||['','Lipid'])[1],g:g?+g[1]:null,rate:r?+r[1]:null,hrs:h?+h[1]:24};return 'lipid';}
   if(/(T?PN|Neonate PN|有機磷)/i.test(t)&&/g\s*\/?\s*kg\s*\/?\s*day/i.test(t)){
     const parts=t.split(/,?\s*next bottle\s*(?:change\s*to)?\s*/i);const a=parts[0];
@@ -6490,25 +6491,40 @@ function tpnParseLine(cur,raw,ctx){
     if(parts[1]){const nk=tpnProdKey(parts[1]);cur.next=parts[1].trim();if(nk)ctx.nextProd=nk;}
     return 'pn';}
   if(/Heparin/i.test(t)&&(m=t.match(/([\d.]+)\s*ml\s*\/\s*hr/i))){cur.others=(cur.others||[]).filter(o=>!/heparin/i.test(o.name));cur.others.push({name:'Heparin（UAC）',rate:+m[1]});return 'hep';}
-  if((m=t.match(/^(.+?)\s+run\s*([\d.]+)\s*ml\s*\/\s*hr/i))&&ivf){
-    const nm=m[1].trim();
-    if(cur.keepType&&nm.replace(/\s/g,'').toLowerCase()===cur.keepType.replace(/\s/g,'').toLowerCase()){cur.keepRate=+m[2];return 'keep';}
-    cur.others=(cur.others||[]).filter(o=>o.name!==nm);cur.others.push({name:nm,rate:+m[2]});return 'other';}
+  if((m=t.match(/^(.+?)[,，]?\s+run\s*([\d.]+)\s*ml\s*\/\s*hr/i))&&(ivf||(ivfIsDrug(m[1])&&ivfHasRecipe(m[1])))){
+    const raw0=m[1].trim(),chg=/^\(?\s*change\s*to\b/i.test(raw0),nm=ivfClean(raw0),rate=+m[2];
+    // 濃度寫在流速後面（例：run 4.6ml/hr (Dex 12.5%)）時，名稱補上濃度以便比對
+    const nmK=ivfKey(nm);
+    if(ivfIsDrug(nm)){const dk=ivfDrugKey(nm);cur.others=cur.others||[];const ex=cur.others.find(o=>ivfIsDrug(o.name)&&ivfDrugKey(o.name)===dk);
+      ctx.recipe=ctx.recipe||{};if(ivfHasRecipe(nm))ctx.recipe[dk]=nm;
+      if(ex){if(ivfHasRecipe(nm))ex.name=nm;ex.rate=rate;}else cur.others.push({name:ivfHasRecipe(nm)?nm:(ctx.recipe[dk]||nm),rate});return 'other';}
+    if(chg||(cur.keepType&&ivfKey(cur.keepType)===nmK)){if(chg||!cur.keepType)cur.keepType=nm;cur.keepRate=rate;cur.others=(cur.others||[]).filter(o=>ivfKey(o.name)!==nmK);return 'keep';}
+    cur.others=(cur.others||[]).filter(o=>ivfKey(o.name)!==nmK);cur.others.push({name:nm,rate});return 'other';}
   if(/Peripheral TPN|特調\s*[:：]/i.test(t)&&!/g\s*\/?\s*kg/i.test(t)){cur.pnNote=t;return 'pnnote';}
   return null;
 }
+// IVF 名稱整理：去掉「change to」「(補)」、尾端逗號；比對鍵忽略大小寫、空白與寫在名稱尾的濃度標記
+function ivfClean(n){return String(n||'').replace(/^\(?\s*change\s*to\s*/i,'').replace(/^\(?\s*補\s*\)\s*/,'').replace(/^\(補\)/,'').replace(/[,，\s]+$/,'').trim();}
+function ivfKey(n){return ivfClean(n).toLowerCase().replace(/[,，]?\s*\(?\s*dex\s*[:：]?\s*[\d.]+\s*%?\s*\)?\s*$/i,'').replace(/\s+/g,'').replace(/[,，]+$/,'');}
+const IVF_FLUID=/^(\d+\s*ml\s*)?(D\s*\d|D\/W|D\d+\.?\d*\s*s|Dex|Glucose|G\s*\/?\s*W|\d+\s*%\s*G|NaCl|N\/S|N\.S|NS\b|half|1\/2\s*S|D1\/2S|D0\.|D5|D10|Lactated|Ringer|LR\b|Taita|Bicarbonate|KCl|Albumin|Plasma|FFP|PRBC|Platelet)/i;
+const ivfIsDrug=n=>{const c=ivfClean(n);return !IVF_FLUID.test(c)&&/^[A-Za-z]/.test(c)&&!/heparin/i.test(c);};
+const ivfDrugKey=n=>(ivfClean(n).toLowerCase().match(/^[a-z][a-z\-]+/)||[''])[0];
+const ivfHasRecipe=n=>/\d\s*(mg|mcg|ug|µg|u|units?)\b.*\bin\b/i.test(n)||/\(\s*total/i.test(n);
+// 藥物點滴的葡萄糖：稀釋液（D5W、D10W）體積 ÷ 總體積 × 濃度；NS 類為 0；查不到稀釋液回傳 null
+function ivfDrugDex(n){const m=String(n).match(/\bin\s*(D\s*(\d+(?:\.\d+)?)\s*W|N\/?S|NS|N\.S\.?|half\s*saline|0\.9\s*%?\s*NaCl|W\/?F|water|distilled)\s*([\d.]+)\s*ml[^)]*?\(\s*total\s*([\d.]+)\s*ml\s*\)/i);
+  if(!m)return null;const pct=m[2]!=null?+m[2]:0;return pct*(+m[3])/(+m[4]);}
 // 普通 IV 混合液（例：D0.225s(500)+2pc 50% G/W）：基礎液體積與葡萄糖 %、每 PC 體積在成分表填入後自動算混合濃度
 // 內建成分（使用者在成分表填的值優先）
 const PN_BUILTIN={'D0.225s':{dex:5,note:'5% 葡萄糖＋0.225% NaCl'},'50% G/W':{pcml:20,note:'每 PC 20 mL'}};
-function pnv(prod,k,f){const P=prod[k];if(P&&P[f]!=null&&P[f]!=='')return +P[f];const B=PN_BUILTIN[k]||PN_BUILTIN[Object.keys(PN_BUILTIN).find(x=>x.toLowerCase()===String(k).toLowerCase())];return B&&B[f]!=null?+B[f]:null;}
+function pnv(prod,k,f){if(f==='dex'){const P0=prod[k];if(!(P0&&P0.dex!=null&&P0.dex!=='')&&/^\s*D\s*(0\.225|0\.45|0\.33|1\/2|1\/3|1\/4)\s*S\s*(\(\s*\d+\s*(ml)?\s*\))?\s*$/i.test(String(k)))return 5;}const P=prod[k];if(P&&P[f]!=null&&P[f]!=='')return +P[f];const B=PN_BUILTIN[k]||PN_BUILTIN[Object.keys(PN_BUILTIN).find(x=>x.toLowerCase()===String(k).toLowerCase())];return B&&B[f]!=null?+B[f]:null;}
 function tpnMix(name){const t=String(name||'').trim(),m=t.match(/^(.+?)\s*\(\s*(\d+(?:\.\d+)?)\s*(?:ml)?\s*\)\s*(\+.+)$/i);if(!m)return null;
   const adds=[];const re=/\+\s*([\d.]+(?:\/\d+)?)\s*(?:pc|amp|vial|支)\s*([\d.]+)\s*%\s*G\s*\/?\s*W/gi;let a,len=0;while((a=re.exec(m[3]))){const n=/\//.test(a[1])?a[1].split('/').reduce((x,y)=>x/y):+a[1];adds.push({n,pct:+a[2],key:`${+a[2]}% G/W`});len+=a[0].length;}
   if(!adds.length||m[3].replace(/\s/g,'').length>len+2)return null;return {base:m[1].trim(),vol:+m[2],adds};}
-function tpnDexBase(prod,name){const pv=pnv(prod,name,'dex');if(pv!=null)return pv;const t=String(name||'');const m=t.match(/\bD\s*(\d{1,2}(?:\.\d)?)\s*W\b/i)||t.match(/Dex(?:trose)?\s*(\d{1,2}(?:\.\d)?)\s*%/i)||t.match(/glucose\s*(\d{1,2}(?:\.\d)?)\s*%/i)||t.match(/^([\d.]+)\s*%\s*G\s*\/?\s*W$/i);return m?+m[1]:null;}
+function tpnDexBase(prod,name){const pv=pnv(prod,name,'dex');if(pv!=null)return pv;const t=String(name||'');const m=t.match(/Dex(?:trose)?\s*[:：]?\s*(\d{1,2}(?:\.\d+)?)\s*%?\s*\)?\s*$/i)||t.match(/\bD\s*(\d{1,2}(?:\.\d)?)\s*W\b/i)||t.match(/Dex(?:trose)?\s*[:：]?\s*(\d{1,2}(?:\.\d+)?)\s*%/i)||t.match(/glucose\s*(\d{1,2}(?:\.\d)?)\s*%/i)||t.match(/^([\d.]+)\s*%\s*G\s*\/?\s*W$/i);return m?+m[1]:null;}
 function tpnMixCalc(prod,name){const x=tpnMix(name);if(!x)return null;const bd=tpnDexBase(prod,x.base);let g=bd==null?null:x.vol*bd/100,v=x.vol;const miss=[];if(bd==null)miss.push(`${x.base} 的 Dextrose %`);
   x.adds.forEach(a=>{const ml=pnv(prod,a.key,'pcml');if(ml==null){miss.push(`${a.key} 每 PC mL`);return;}v+=a.n*ml;if(g!=null)g+=a.n*ml*a.pct/100;});
   return {x,miss,pct:miss.length?null:g/v*100,g,v};}
-function tpnDexOf(prod,name){const P=prod[name];if(P&&P.dex!=null&&P.dex!=='')return +P.dex;const c=tpnMixCalc(prod,name);if(c)return c.pct;return tpnDexBase(prod,name);}
+function tpnDexOf(prod,name){const P=prod[name];if(P&&P.dex!=null&&P.dex!=='')return +P.dex;if(ivfIsDrug(name)){const d=ivfDrugDex(name);return d;}const c=tpnMixCalc(prod,name);if(c)return c.pct;return tpnDexBase(prod,name);}
 function tpnOf(p){
   const srcs=(p&&p.orderSources)||[];if(!srcs.length)return null;
   const sig=srcs.length+':'+srcs.reduce((a,x)=>a+x.text.length,0)+':'+(p.wt||'')+':'+JSON.stringify(S.data&&S.data.settings&&S.data.settings.pnProd||{});
@@ -6520,6 +6536,7 @@ function tpnOf(p){
   const clone=o=>JSON.parse(JSON.stringify(o));
   notes.forEach(n=>{
     const t=n.text;
+    if(/\*{5,}\s*IVF\s*醫囑/.test(t)&&/^DC/.test(n.cat||'')){inBlk=false;return;}
     if(/\*{5,}\s*IVF\s*醫囑/.test(t)){inBlk=true;blkT=+n.t;cur={t:n.t,kind:'醫囑',others:[],notes:[]};
       const prev=rows[rows.length-1];if(prev&&prev.pn)cur.pn=clone(prev.pn);if(prev&&prev.keepType)cur.keepType=prev.keepType;
       if(cur.pn){cur.pn.aa=null;cur.pn.rate=null;cur.pn._inherit=true;}
@@ -6536,7 +6553,7 @@ function tpnOf(p){
       // 停掉的項目：交給緊接的更正／新指示；若只是 DC 不做處理
       return;}
     let r=last;
-    if(+n.t!==+last.t){r=clone(last);r.t=n.t;r.kind=/更正/.test(t)?'更正':'修改';r.notes=[];rows.push(r);}
+    if(+n.t!==+last.t){r=clone(last);r.t=n.t;r.kind=/更正/.test(t)?'更正':'修改';r.notes=[];delete r.girOrd;rows.push(r);}
     const k=tpnParseLine(r,t,ctx);
     if(k)r.notes.push(t.replace(/^\.+/,''));else if(r!==last&&r.notes.length===0)rows.pop();
   });
@@ -6564,17 +6581,27 @@ function tpnOf(p){
     }
     if(wt&&r.lipid&&r.lipid.g!=null){
       c.lipHr=r.lipid.g/(r.lipid.hrs||24);if(c.lipHr>0.15)c.flags.push(['warn',`脂肪輸注速率 ${c.lipHr.toFixed(3)} g/kg/hr，超過常用上限 0.15 g/kg/hr（${r.lipid.g} g/kg/day 跑 ${r.lipid.hrs} 小時）`]);
-      if(c.vol.lipid){c.lipPct=r.lipid.g*wt/c.vol.lipid*100;if(Math.abs(c.lipPct-20)/20>0.12)c.flags.push(['warn',`脂肪流速換算濃度 ${c.lipPct.toFixed(1)}%（20% 乳劑應為 20%），g/kg/day 與 mL/hr 不一致`]);
+      if(c.vol.lipid){c.lipPct=r.lipid.g*wt/c.vol.lipid*100;if(Math.abs(c.lipPct-20)/20>0.12&&Math.abs(r.lipid.g*wt/0.2-c.vol.lipid)>0.6)c.flags.push(['warn',`脂肪流速換算濃度 ${c.lipPct.toFixed(1)}%（20% 乳劑應為 20%），g/kg/day 與 mL/hr 不一致`]);
         c.kcalLip=c.vol.lipid*2/wt;}
       if(r.lipid.g>4)c.flags.push(['warn',`脂肪 ${r.lipid.g} g/kg/day 超過 4`]);
     }
     // 葡萄糖（有濃度才算）
     let dexG=0,dexKnown=true,dexAny=false;
     const dexOf=name=>tpnDexOf(prod,name);
-    if(c.vol.pn){const d=dexOf(r.pn.key||r.pn.label);if(d==null)dexKnown=false;else{dexG+=c.vol.pn*d/100;dexAny=true;}}
+    const pnDex=r.pn?(r.pn.spec&&r.pn.spec.Dex!=null?r.pn.spec.Dex:dexOf(r.pn.key||r.pn.label)):null;c.pnDex=pnDex;
+    if(c.vol.pn){const d=pnDex;if(d==null)dexKnown=false;else{dexG+=c.vol.pn*d/100;dexAny=true;}}
     if(c.vol.keep){const d=dexOf(r.keepType);if(d==null)dexKnown=false;else{dexG+=c.vol.keep*d/100;dexAny=true;}}
-    (r.others||[]).forEach(o=>{if(/heparin/i.test(o.name))return;const d=dexOf(o.name);if(d==null)dexKnown=false;else{dexG+=o.rate*24*d/100;dexAny=true;}});
-    if(wt&&dexAny&&dexKnown){c.gir=dexG*1000/(wt*1440);c.kcalDex=dexG*3.4/wt;if(c.gir>12)c.flags.push(['warn',`GIR ${c.gir.toFixed(1)} mg/kg/min 偏高`]);}
+    let drugG=0;const drugUnk=[];c.dexMiss=[];
+    if(c.vol.pn&&pnDex==null)c.dexMiss.push(r.pn.key||r.pn.label||'PN');
+    if(c.vol.keep&&dexOf(r.keepType)==null)c.dexMiss.push(r.keepType||'普通 IV');
+    (r.others||[]).forEach(o=>{if(/heparin/i.test(o.name))return;const d=dexOf(o.name);
+      if(ivfIsDrug(o.name)){if(d==null)drugUnk.push(o.name);else drugG+=o.rate*24*d/100;return;}
+      if(d==null){dexKnown=false;c.dexMiss.push(o.name);}else{dexG+=o.rate*24*d/100;dexAny=true;}});
+    c.drugUnk=drugUnk;c.drugDexG=drugG;
+    if(wt&&dexAny&&dexKnown){c.girNut=dexG*1000/(wt*1440);c.gir=(dexG+drugG)*1000/(wt*1440);c.kcalDex=(dexG+drugG)*3.4/wt;if(c.gir>12)c.flags.push(['warn',`GIR ${c.gir.toFixed(1)} mg/kg/min 偏高`]);
+      if(drugUnk.length)c.flags.push(['info',`GIR 未含 ${drugUnk.map(x=>ivfDrugKey(x)||x).join('、')} 的稀釋液（醫囑未寫配法）`]);}
+    dexG+=drugG;
+    if(r.girOrd!=null&&c.gir!=null&&Math.abs(c.gir-r.girOrd)>Math.max(0.5,r.girOrd*0.1))c.flags.push(['warn',`醫囑標示 GIR ${r.girOrd}，平台計算 ${c.gir.toFixed(1)}（只算營養 ${c.girNut.toFixed(1)}）`]);
     c.dexKnown=dexKnown&&dexAny;c.dexG=dexKnown&&dexAny?dexG:null;
     c.kcal=(c.kcalAA||0)+(c.kcalLip||0)+(c.kcalDex||0);
     if(curWt&&wt&&Math.abs(curWt-wt)/wt>0.1)c.flags.push(['info',`醫囑 BW ${r.bw} g，目前體重 ${fmtN(curWt*1000)} g（差 >10%）`]);
@@ -6596,11 +6623,93 @@ function tpnLine(r){
   if(r.lipid)a.push(`${r.lipid.name} ${r.lipid.g??'-'} g/kg/d (${r.lipid.rate??'-'} mL/hr x ${r.lipid.hrs||24}h)`);
   if(r.tdf)a.push(`TDF ${r.tdf.mlkg} mL/kg/d${r.tdf.mod?' ('+r.tdf.mod+')':''}`);
   if(r.diet&&r.diet.ml)a.push(`feeding ${r.diet.text.split('(')[0].trim()} ${fmtN(+r.diet.ml.toFixed(1))} mL/d`);
-  if(c.gir!=null)a.push(`GIR ${c.gir.toFixed(1)} mg/kg/min`);
+  if(c.gir!=null)a.push(`GIR ${c.gir.toFixed(1)} mg/kg/min${c.girNut!=null&&Math.abs(c.gir-c.girNut)>=0.05?` (nutrition ${c.girNut.toFixed(1)} + drug diluent ${(c.gir-c.girNut).toFixed(1)})`:''}`);
   if(c.kcal)a.push(`${c.dexKnown?'':'AA+lipid '}${c.kcal.toFixed(0)} kcal/kg/d`);
   return a.join('; ');
 }
 function tpnSoapTxt(p){const R=tpnOf(p);if(!R||!R.rows.length)return '';const r=R.rows[R.rows.length-1];return `# Nutrition (${tFmt(r.t).slice(0,5)}): ${tpnLine(r)}`;}
+// GIR 階梯線（每次處方變動）＋同期血糖（檢驗 Glu 實心、F/S 空心）；缺濃度的時段以灰色標示
+/* ===== GIR 計算機：由目前處方帶入，可勾選、修改、試算、反推（不存檔，只在這次開啟期間保留） ===== */
+function girCalcInit(p,last){const prod=(S.data.settings.pnProd)||{},c=last.calc,R=[];
+  const dx=n=>{const d=tpnDexOf(prod,n);return d==null?'':+(+d).toFixed(3);};
+  if(last.pn&&last.pn.rate!=null)R.push({on:1,name:(last.pn.key||last.pn.label||'PN')+(last.pn.spec&&last.pn.spec.Dex!=null?' 特調':''),kind:'PN',rate:last.pn.rate,hrs:24,dex:c.pnDex!=null?c.pnDex:dx(last.pn.key||last.pn.label)});
+  if(last.keepRate)R.push({on:1,name:last.keepType||'普通 IV',kind:'普通 IV',rate:last.keepRate,hrs:24,dex:dx(last.keepType)});
+  (last.others||[]).forEach(o=>{const hep=/heparin/i.test(o.name);R.push({on:hep?0:1,name:o.name,kind:hep?'其他':ivfIsDrug(o.name)?'藥物點滴':'其他輸液',rate:o.rate,hrs:24,dex:hep?0:dx(o.name)});});
+  if(last.lipid&&last.lipid.rate!=null)R.push({on:1,name:last.lipid.name||'脂肪',kind:'脂肪',rate:last.lipid.rate,hrs:last.lipid.hrs||24,dex:0});
+  return {sig:+last.t,rows:R,orig:JSON.parse(JSON.stringify(R)),w:last.bw?'ord':'cur',wc:'',target:'',adj:0};}
+function girCalcState(p,last){S.girCalc=S.girCalc||{};let G=S.girCalc[p.id];if(!G||G.sig!==+last.t){const old=G;G=S.girCalc[p.id]=girCalcInit(p,last);G.stale=!!old;}return G;}
+function girCalcW(p,last,G){const cur=parseFloat(p.wt);return G.w==='ord'&&last.bw?last.bw/1000:G.w==='custom'&&parseFloat(G.wc)?parseFloat(G.wc)/(parseFloat(G.wc)>20?1000:1):cur||null;}
+function girCalcRes(rows,wt){let g=0,gNut=0,vol=0,unk=[];rows.forEach(r=>{if(!r.on)return;const v=(+r.rate||0)*(+r.hrs||0);vol+=v;if(r.dex===''||r.dex==null||isNaN(+r.dex)){if(r.kind!=='脂肪')unk.push(r.name);return;}const x=v*(+r.dex)/100;g+=x;if(r.kind!=='藥物點滴')gNut+=x;});
+  return {g,gNut,vol,unk,gir:wt?g*1000/(wt*1440):null,girNut:wt?gNut*1000/(wt*1440):null};}
+function girCalcOut(p,last,G){const wt=girCalcW(p,last,G),A=girCalcRes(G.rows,wt),O=girCalcRes(G.orig,wt),c=last.calc,f=n=>n==null?'—':(+n).toFixed(2);
+  const tdf=c.tdf;const hi=G.rows.filter(r=>r.on&&+r.dex>12.5);
+  let rev='';const t=parseFloat(G.target),r=G.rows[G.adj];
+  if(t>0&&wt&&r&&r.on){const others=A.g-((+r.rate||0)*(+r.hrs||0)*(+r.dex||0)/100),needG=t*wt*1440/1000-others;
+    const rate=+r.dex>0&&+r.hrs>0?needG/((+r.dex/100)*(+r.hrs)):null,pct=+r.rate>0&&+r.hrs>0?needG/((+r.rate)*(+r.hrs))*100:null;
+    rev=`<div class="small" style="margin-top:6px">目標 GIR <b>${t}</b>，調整「${esc(r.name)}」：${needG<=0?'其他來源已達目標':`固定濃度 ${r.dex}% → 流速 <b>${rate!=null?rate.toFixed(2):'—'}</b> mL/hr；或固定流速 ${r.rate} mL/hr → 濃度 <b>${pct!=null?pct.toFixed(1):'—'}</b>%`}</div>`;}
+  const diff=O.gir!=null&&A.gir!=null&&Math.abs(A.gir-O.gir)>=0.005;
+  return `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:4px 18px">
+    <div class="kv"><span class="k">GIR（全部）</span><span><b style="font-size:1.15em">${f(A.gir)}</b> mg/kg/min${diff?` <span class="small mute">醫囑 ${f(O.gir)}</span>`:''}</span></div>
+    <div class="kv"><span class="k">GIR（只算營養）</span><span>${f(A.girNut)}${diff?` <span class="small mute">醫囑 ${f(O.girNut)}</span>`:''}</span></div>
+    <div class="kv"><span class="k">葡萄糖</span><span>${f(A.g)} g/天・${wt?(A.g*3.4/wt).toFixed(1):'—'} kcal/kg</span></div>
+    <div class="kv"><span class="k">液量（勾選項）</span><span>${fmtN(+A.vol.toFixed(1))} mL${wt?`・${(A.vol/wt).toFixed(1)} mL/kg`:''}${tdf?` <span class="small mute">TDF ${fmtN(+tdf.toFixed(1))}</span>`:''}</span></div></div>
+    ${A.unk.length?`<div class="small under" style="margin-top:4px">未填濃度、未計入：${esc(A.unk.join('、'))}</div>`:''}
+    ${hi.length?`<div class="small mute" style="margin-top:4px">濃度 &gt;12.5%：${hi.map(r=>`${esc(r.name)} ${r.dex}%`).join('、')}（周邊管路常用上限 12.5%，只列數字）</div>`:''}${rev}`;}
+function girCalcTxt(p,last,G){const wt=girCalcW(p,last,G),A=girCalcRes(G.rows,wt);return `GIR ${A.gir!=null?A.gir.toFixed(1):'-'} mg/kg/min${A.girNut!=null&&Math.abs(A.gir-A.girNut)>=0.05?` (nutrition ${A.girNut.toFixed(1)})`:''} (BW ${wt?fmtN(Math.round(wt*1000))+' g':'-'}; `+G.rows.filter(r=>r.on&&+r.dex>0).map(r=>`${r.name.replace(/\s*\(total[^)]*\)/i,'').slice(0,40)} ${r.rate} mL/hr${+r.hrs!==24?' x'+r.hrs+'h':''} Dex ${r.dex}%`).join('; ')+')';}
+function girCalcCard(p,last){if(!last||!last.calc)return '';const G=girCalcState(p,last),wt=girCalcW(p,last,G);
+  const K=['PN','普通 IV','其他輸液','藥物點滴','脂肪','其他'];
+  const rowsH=G.rows.map((r,i)=>`<tr${r.on?'':' style="opacity:.55"'}><td><input type="checkbox" data-gc="${i}|on" ${r.on?'checked':''}></td><td><input class="sm" data-gc="${i}|name" value="${esc(r.name)}" style="min-width:180px"></td>
+    <td><select class="sm" data-gc="${i}|kind">${K.map(k=>`<option${k===r.kind?' selected':''}>${k}</option>`).join('')}</select></td>
+    <td><input class="sm" data-gc="${i}|rate" value="${esc(r.rate)}" style="width:62px"></td><td><input class="sm" data-gc="${i}|hrs" value="${esc(r.hrs)}" style="width:46px"></td>
+    <td><input class="sm" data-gc="${i}|dex" value="${esc(r.dex)}" style="width:62px" placeholder="%"></td>
+    <td><input type="radio" name="gcAdj" data-gcadj="${i}" ${G.adj===i?'checked':''} title="反推時調整這一條"></td><td><button class="xdel" data-gcdel="${i}" title="移除">×</button></td></tr>`).join('');
+  return `<div class="card" id="girCalc"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><h3 style="margin:0">GIR 計算機 <span class="small mute">由目前處方帶入（${esc(tFmt(last.t))}）・可修改試算・不存檔</span></h3>
+    <div class="row" style="gap:6px"><button class="small" id="gcCopy">複製</button><button class="small" id="gcReset">還原為醫囑</button></div></div>
+    ${G.stale?'<div class="small under" style="margin-top:4px">醫囑已更新，已重新帶入最新處方。</div>':''}
+    <div class="row small" style="gap:8px;margin:6px 0;flex-wrap:wrap">體重 <select class="sm" id="gcW"><option value="ord" ${G.w==='ord'?'selected':''} ${last.bw?'':'disabled'}>醫囑 BW ${last.bw?last.bw+' g':'—'}</option><option value="cur" ${G.w==='cur'?'selected':''}>目前體重 ${p.wt?esc(p.wt)+' kg':'—'}</option><option value="custom" ${G.w==='custom'?'selected':''}>自訂</option></select>
+      ${G.w==='custom'?`<input class="sm" id="gcWc" value="${esc(G.wc)}" placeholder="g 或 kg" style="width:80px">`:''}<span class="mute">使用 ${wt?fmtN(Math.round(wt*1000))+' g':'—'}</span>
+      <span style="margin-left:12px">目標 GIR <input class="sm" id="gcT" value="${esc(G.target)}" style="width:60px" placeholder="反推"></span></div>
+    <div class="tblwrap"><table class="tbl"><thead><tr><th>計入</th><th>品項</th><th>類別</th><th>mL/hr</th><th>時數</th><th>Dex %</th><th title="反推時調整">反推</th><th></th></tr></thead><tbody>${rowsH}</tbody></table></div>
+    <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="small" id="gcAdd">＋ 新增一列</button>
+      ${[['D5W',5],['D10W',10],['D0.225s',5],['D12.5%',12.5]].map(([n,d])=>`<button class="small ghost" data-gcq="${n}|${d}">＋${n}</button>`).join('')}</div>
+    <div id="gcOut" style="margin-top:8px">${girCalcOut(p,last,G)}</div></div>`;}
+function bindGirCalc(p){const R=tpnOf(p);if(!R||!R.rows.length||!$('girCalc'))return;const last=R.rows[R.rows.length-1],G=girCalcState(p,last);G.stale=false;
+  const upd=()=>{$('gcOut').innerHTML=girCalcOut(p,last,G);};
+  document.querySelectorAll('[data-gc]').forEach(el=>{const [i,f]=el.dataset.gc.split('|');const h=()=>{const r=G.rows[+i];r[f]=el.type==='checkbox'?(el.checked?1:0):el.value.trim();if(f==='on'){el.closest('tr').style.opacity=r.on?'':'.55';}upd();};el.oninput=h;el.onchange=h;});
+  document.querySelectorAll('[data-gcadj]').forEach(el=>el.onchange=()=>{G.adj=+el.dataset.gcadj;upd();});
+  document.querySelectorAll('[data-gcdel]').forEach(b=>b.onclick=()=>{G.rows.splice(+b.dataset.gcdel,1);if(G.adj>=G.rows.length)G.adj=0;renderMain();});
+  document.querySelectorAll('[data-gcq]').forEach(b=>b.onclick=()=>{const [n,d]=b.dataset.gcq.split('|');G.rows.push({on:1,name:n,kind:'其他輸液',rate:'',hrs:24,dex:+d});renderMain();});
+  $('gcAdd').onclick=()=>{G.rows.push({on:1,name:'',kind:'其他輸液',rate:'',hrs:24,dex:''});renderMain();};
+  $('gcReset').onclick=()=>{S.girCalc[p.id]=girCalcInit(p,last);renderMain();};
+  $('gcCopy').onclick=()=>copyMsg(girCalcTxt(p,last,G),'已複製 GIR');
+  $('gcW').onchange=e=>{G.w=e.target.value;renderMain();};if($('gcWc'))$('gcWc').oninput=e=>{G.wc=e.target.value;upd();};
+  $('gcT').oninput=e=>{G.target=e.target.value;upd();};}
+function girChart(rows,p){
+  if(!rows.some(r=>r.calc&&r.calc.gir!=null))return '';
+  const now=Date.now(),t0=+rows[0].t,last=rows[rows.length-1],tEnd=Math.max(+last.t+6*36e5,Math.min(now,+last.t+3*864e5));
+  const from=Math.max(t0,tEnd-21*864e5);const seg=rows.map((r,i)=>({a:+r.t,b:i<rows.length-1?+rows[i+1].t:tEnd,g:r.calc.gir,n:r.calc.girNut,miss:r.calc.dexMiss||[],r})).filter(x=>x.b>from);
+  const G=[];if(hasLabs(p))Object.values(p.labs.items).filter(it=>it.code==='72-314'&&(!it.sampleType||it.sampleType==='B')).forEach(it=>Object.entries(it.vals).forEach(([sk,v])=>{const n=labNum(v),t=tsOf(sk);if(n===n&&t>=from&&t<=tEnd)G.push({t,v:n,k:'lab'});}));
+  try{vsList(p).forEach(x=>{if(x.FS!=null){const t=+ioT(x.t);if(t>=from&&t<=tEnd)G.push({t,v:x.FS,k:'fs'});}});}catch(e){}
+  const W=760,L=40,R=40,TOP=16,PH=150,X=t=>L+(W-L-R)*(t-from)/(tEnd-from||1);
+  const gv=seg.filter(x=>x.g!=null).map(x=>x.g),gmax=Math.max(p.template==='peds'?14:8,...gv)*1.1,YG=v=>TOP+PH-PH*v/gmax;
+  const bmax=Math.max(200,...G.map(x=>x.v))*1.05,YB=v=>TOP+PH-PH*v/bmax;
+  let svg='';
+  for(let v=0;v<=gmax;v+=gmax>16?4:2)svg+=`<line x1="${L}" x2="${W-R}" y1="${YG(v)}" y2="${YG(v)}" stroke="var(--line)" stroke-opacity=".6"/><text x="${L-5}" y="${YG(v)+3.5}" font-size="9.5" text-anchor="end" fill="var(--accent)">${v}</text>`;
+  if(G.length)for(let v=0;v<=bmax;v+=bmax>300?100:50)svg+=`<text x="${W-R+5}" y="${YB(v)+3.5}" font-size="9.5" fill="#c0504d">${v}</text>`;
+  const refG=p.template==='peds'?[12]:[5];refG.forEach(v=>{if(v<gmax)svg+=`<line x1="${L}" x2="${W-R}" y1="${YG(v)}" y2="${YG(v)}" stroke="var(--accent)" stroke-dasharray="4 3" opacity=".5"/>`;});
+  if(G.length)[180,p.template==='peds'?45:70].forEach(v=>svg+=`<line x1="${L}" x2="${W-R}" y1="${YB(v)}" y2="${YB(v)}" stroke="#c0504d" stroke-dasharray="2 3" opacity=".45"/>`);
+  for(let d=new Date(from);+d<=tEnd;d.setDate(d.getDate()+1)){const x=new Date(d);x.setHours(0,0,0,0);if(+x<from)continue;svg+=`<line x1="${X(+x)}" x2="${X(+x)}" y1="${TOP}" y2="${TOP+PH}" stroke="var(--line)"/><text x="${X(+x)+2}" y="${TOP+PH+12}" font-size="10" fill="var(--mute)">${x.getMonth()+1}/${x.getDate()}</text>`;}
+  seg.forEach(x=>{const a=X(Math.max(x.a,from)),b=X(x.b);const tip=`${tFmt(x.r.t)} ${x.r.kind}：${x.g!=null?`GIR ${x.g.toFixed(2)}${x.n!=null&&Math.abs(x.g-x.n)>=0.05?`（營養 ${x.n.toFixed(2)}）`:''}`:'缺葡萄糖濃度：'+x.miss.join('、')}`;
+    if(x.g==null){svg+=`<g><title>${esc(tip)}</title><rect x="${a}" y="${TOP}" width="${Math.max(1,b-a)}" height="${PH}" fill="var(--mute)" opacity=".12"/></g>`;return;}
+    svg+=`<g><title>${esc(tip)}</title><line x1="${a}" x2="${b}" y1="${YG(x.g)}" y2="${YG(x.g)}" stroke="var(--accent)" stroke-width="2.4"/>${x.n!=null&&Math.abs(x.g-x.n)>=0.05?`<line x1="${a}" x2="${b}" y1="${YG(x.n)}" y2="${YG(x.n)}" stroke="var(--accent)" stroke-width="1" stroke-dasharray="3 2" opacity=".6"/>`:''}<rect x="${a}" y="${YG(x.g)-6}" width="${Math.max(1,b-a)}" height="12" fill="transparent"/></g>`;});
+  for(let i=1;i<seg.length;i++){const x=seg[i],pv=seg[i-1];if(x.g!=null&&pv.g!=null&&x.a>=from)svg+=`<line x1="${X(x.a)}" x2="${X(x.a)}" y1="${YG(pv.g)}" y2="${YG(x.g)}" stroke="var(--accent)" stroke-width="1.2" opacity=".7"/>`;}
+  let pg=null;seg.forEach(x=>{if(x.g!=null&&(pg==null||Math.abs(x.g-pg)>=0.3)&&X(x.b)-X(Math.max(x.a,from))>26)svg+=`<text x="${X(Math.max(x.a,from))+2}" y="${YG(x.g)-5}" font-size="10" font-weight="600" fill="var(--accent)">${x.g.toFixed(1)}</text>`;if(x.g!=null)pg=x.g;});
+  seg.forEach(x=>{if(x.r.girOrd!=null&&x.a>=from){const cx=X(x.a),cy=YG(x.r.girOrd);svg+=`<path d="M${cx} ${cy-5} L${cx+5} ${cy} L${cx} ${cy+5} L${cx-5} ${cy} Z" fill="var(--accent)" opacity=".55"><title>${esc(`${tFmt(x.r.t)} 醫囑標示 GIR ${x.r.girOrd}`)}</title></path>`;}});
+  G.forEach(x=>svg+=`<circle cx="${X(x.t)}" cy="${YB(x.v)}" r="3" fill="${x.k==='lab'?'#c0504d':'var(--card,#fff)'}" stroke="#c0504d" stroke-width="1.3"><title>${esc(`${tFmt(new Date(x.t))} ${x.k==='lab'?'Glu':'F/S'} ${x.v}`)}</title></circle>`);
+  svg+=`<text x="${L}" y="11" font-size="11" font-weight="700" fill="var(--accent)">GIR mg/kg/min</text>${G.length?`<text x="${W-R}" y="11" font-size="11" font-weight="700" text-anchor="end" fill="#c0504d">血糖 mg/dL</text>`:''}`;
+  return `<div class="card"><h3>GIR 與血糖 <span class="small mute">依每次處方變動・只列數字</span></h3><div style="overflow-x:auto"><svg viewBox="0 0 ${W} ${TOP+PH+18}" width="100%" style="max-width:${W}px;display:block">${svg}</svg></div>
+    <div class="small mute">粗線＝GIR（含藥物點滴稀釋液），細虛線＝只算營養來源，◆＝醫囑上標示的 GIR；灰色區段＝有品項缺葡萄糖濃度。紅色實心＝檢驗 Glu、空心＝F/S。參考虛線：GIR ${refG.join('、')}${G.length?`、血糖 180／${p.template==='peds'?45:70}`:''}。滑鼠移到線上看處方時間。</div></div>`;
+}
 function tpnChart(rows,p){
   const pts=rows.filter(r=>(r.pn&&r.pn.aa!=null)||(r.lipid&&r.lipid.g!=null));if(pts.length<2)return '';
   const dk=t=>ymdOf(new Date(t)),byDay={};pts.forEach(r=>(byDay[dk(r.t)]=byDay[dk(r.t)]||[]).push(r));
@@ -6758,7 +6867,7 @@ function renderTPN(p,ro){
     ${kv('腸道餵食',last.diet?`${esc(last.diet.text)}${last.diet.ml?` <b>${fmtN(+last.diet.ml.toFixed(1))}</b> mL/day`:''}${last.diet.noIO?' <span class="small mute">不入 I/O</span>':''}`:'—')}
     ${kv('液量加總',c.total?`${fmtN(+c.total.toFixed(1))} mL${c.diff!=null?` <span class="${Math.abs(c.diff)/c.tdf>0.05?'under':'ok'}">(${c.diff>=0?'+':''}${fmtN(+c.diff.toFixed(1))})</span>`:''}`:'—')}
     ${kv('熱量',c.kcal?`${c.kcalAA?'AA '+c.kcalAA.toFixed(1):''}${c.kcalLip?' + 脂肪 '+c.kcalLip.toFixed(1):''}${c.kcalDex?' + 葡萄糖 '+c.kcalDex.toFixed(1):''} = <b>${c.kcal.toFixed(0)}</b> kcal/kg/day${c.dexKnown?'':' <span class="small under">未含葡萄糖</span>'}`:'—')}
-    ${kv('GIR',c.gir!=null?`<b>${c.gir.toFixed(1)}</b> mg/kg/min`:'<span class="small mute">需葡萄糖濃度（下方成分表）</span>')}
+    ${kv('GIR',c.gir!=null?`<b>${c.gir.toFixed(1)}</b> mg/kg/min${last.girOrd!=null?` <span class="small mute">醫囑標示 ${last.girOrd}</span>`:''}${c.girNut!=null&&Math.abs(c.gir-c.girNut)>=0.05?` <span class="small mute">（營養來源 ${c.girNut.toFixed(1)}＋藥物稀釋液 ${(c.gir-c.girNut).toFixed(1)}）</span>`:''}`:`<span class="small under">缺葡萄糖濃度：${esc((c.dexMiss||[]).join('、')||'—')}</span><div class="small mute">到下方成分表填入</div>`)}
     </div>
     ${c.flags.length?`<div style="margin-top:8px">${c.flags.map(([k,t])=>`<div class="small ${k==='bad'?'over':k==='warn'?'under':'mute'}">${k==='info'?'ℹ':'⚠'} ${esc(t)}</div>`).join('')}</div>`:''}
     ${(()=>{const L=tpnLabsFor(p,last);return L.length?`<div class="small" style="margin-top:8px">同期檢驗：${L.map(x=>`<span class="${x.bad?'over':''}">${x.n} ${esc(x.val)}</span> <span class="mute">${skMD(x.sk)}</span>`).join('　')}</div>`:'';})()}
@@ -6767,6 +6876,8 @@ function renderTPN(p,ro){
   const tg=hasLabs(p)?latestLab(p,'72-310'):null;
   if(last.lipid&&last.lipid.g){const days=tg?Math.floor((Date.parse(ymd())-Date.parse(skDate(tg.sk)))/864e5):null;
     h+=`<div class="notice ${days==null||days>7?'warn':''}" style="margin-bottom:12px">TPN routine：${tg?`最近 TG ${esc(String(tg.value))}（${skMD(tg.sk)}，${days} 天前）`:'尚無 TG 檢驗'}${days==null||days>7?'，使用脂肪中，建議每週追蹤 TG／BUN／電解質／肝功能':''}</div>`;}
+  h+=girCalcCard(p,last);
+  h+=girChart(rows,p);
   h+=`<div class="card"><h3>AA／脂肪進展</h3>${tpnChart(rows,p)||'<div class="small mute">至少兩筆處方後顯示</div>'}</div>`;
   // 時間軸
   h+=`<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">TPN 處方時間軸 <span class="small mute">${rows.length} 筆</span></h3><button class="small" id="btnTpnCopy">複製時間軸文字</button></div>
@@ -6780,25 +6891,34 @@ function renderTPN(p,ro){
       <td class="small">${[r.keepRate?`${esc(r.keepType||'普通 IV')} ${r.keepRate}`:'',...(r.others||[]).map(o=>`${esc(o.name)} ${o.rate}`)].filter(Boolean).join('<br>')||'—'}</td>
       <td>${r.diet?(r.diet.ml?fmtN(+r.diet.ml.toFixed(1))+(r.diet.noIO?'<br><span class="small mute">不入 I/O</span>':''):'<span class="small mute">'+(/NPO/i.test(r.diet.text)?'NPO':'—')+'</span>'):'—'}</td>
       <td>${c.total?fmtN(+c.total.toFixed(1)):'—'}${c.tdf?`<br><span class="small ${Math.abs(c.diff)/c.tdf>0.05?'under':'mute'}">/ ${fmtN(+c.tdf.toFixed(1))}</span>`:''}</td>
-      <td>${c.kcal?`${c.kcal.toFixed(0)}${c.dexKnown?'':'<span class="small mute">*</span>'}`:'—'}${c.gir!=null?`<br><span class="small">GIR ${c.gir.toFixed(1)}</span>`:''}</td>
+      <td>${c.kcal?`${c.kcal.toFixed(0)}${c.dexKnown?'':'<span class="small mute">*</span>'}`:'—'}${c.gir!=null?`<br><span class="small">GIR ${c.gir.toFixed(1)}</span>${r.girOrd!=null?`<br><span class="small mute">醫囑 ${r.girOrd}</span>`:''}${c.girNut!=null&&Math.abs(c.gir-c.girNut)>=0.05?`<br><span class="small mute">營養 ${c.girNut.toFixed(1)}</span>`:''}`:(c.dexMiss&&c.dexMiss.length?'<br><span class="small mute">GIR 缺濃度</span>':'')}</td>
       <td class="small" style="min-width:190px">${L.map(x=>`<span style="white-space:nowrap" class="${x.bad?'over':''}">${x.n} ${esc(x.val)}</span>`).join('、')||'—'}</td></tr>
       ${c.flags.length||r.notes&&r.notes.length?`<tr><td></td><td colspan="9" class="small">${c.flags.map(([k,t])=>`<div class="${k==='bad'?'over':k==='warn'?'under':'mute'}">${k==='info'?'ℹ':'⚠'} ${esc(t)}</div>`).join('')}${r.kind!=='醫囑'&&r.notes.length?`<div class="mute">醫囑：${esc(r.notes.join('；'))}</div>`:''}</td></tr>`:''}`;}).join('')}
     </tbody></table></div>
     <div class="small mute" style="margin-top:6px">液量加總 = PN + 脂肪（依輸注時數）+ 普通 IV + 其他輸液 + 餵食（標「不入 I/O」者不計），未含藥品稀釋量。kcal：AA 4 kcal/g、20% 脂肪乳劑 2 kcal/mL、葡萄糖 3.4 kcal/g；＊表示未含葡萄糖。醫囑的「DC／更正」會產生一筆新列。</div></div>`;
   // 成分表
-  let keys=[...new Set(rows.flatMap(r=>[r.pn&&r.pn.key,r.keepType,...(r.others||[]).filter(o=>!/heparin/i.test(o.name)).map(o=>o.name)]).filter(Boolean))];
+  const allNames=[...new Set(rows.flatMap(r=>[r.pn&&r.pn.key,r.keepType,...(r.others||[]).filter(o=>!/heparin/i.test(o.name)).map(o=>o.name)]).filter(Boolean))];
+  const drugs=allNames.filter(k=>ivfIsDrug(k)&&!(rows.some(r=>r.pn&&r.pn.key===k)));
+  let keys=allNames.filter(k=>!drugs.includes(k));
   keys=[...new Set(keys.flatMap(k=>{const x=tpnMix(k);return x?[k,x.base,...x.adds.map(a=>a.key)]:[k];}))];
-  h+=`<div class="card"><h3>成分表 <span class="small mute">（所有病人共用；填入葡萄糖濃度即可計算 GIR 與葡萄糖熱量）</span></h3>
-    <div class="tblwrap"><table class="tbl"><thead><tr><th>品項</th><th>AA %</th><th>Dextrose %</th><th>每 PC mL</th><th>流速換算的 AA %</th></tr></thead><tbody>
-    ${keys.map(k=>{const P=prod[k]||{};const imp=rows.filter(r=>r.pn&&r.pn.key===k&&r.calc.aaPct).map(r=>r.calc.aaPct.toFixed(2));
-      return `<tr><td>${esc(k)}</td><td><input class="sm" style="width:80px" data-pnp="${esc(k)}|aa" value="${esc(P.aa??'')}" ${ro?'disabled':''}></td><td><input class="sm" style="width:80px" data-pnp="${esc(k)}|dex" value="${esc(P.dex??'')}" placeholder="${pnv({},k,'dex')!=null?'內建 '+pnv({},k,'dex'):tpnMix(k)?'由組成計算':/\bD\s*\d+\s*W\b|Dex\s*[\d.]+%|^[\d.]+\s*%\s*G\s*\/?\s*W$/i.test(k)?'依名稱':''}" ${ro?'disabled':''}>${(()=>{const c=tpnMixCalc(prod,k);if(!c)return '';const ov=P.dex!=null&&P.dex!=='';return `<div class="small ${c.pct!=null?'':'mute'}">${ov?`使用手動填的 ${esc(P.dex)}%；`:''}${c.pct!=null?`組成計算 <b>${c.pct.toFixed(2)}%</b>（葡萄糖 ${fmtN(+c.g.toFixed(1))} g／${fmtN(+c.v.toFixed(0))} mL）`:'缺：'+esc(c.miss.join('、'))}</div>`;})()}</td><td>${/G\s*\/?\s*W$/i.test(k)&&!tpnMix(k)?`<input class="sm" style="width:70px" data-pnp="${esc(k)}|pcml"  value="${esc(P.pcml??'')}" placeholder="${pnv({},k,'pcml')!=null?'內建 '+pnv({},k,'pcml'):'mL'}" ${ro?'disabled':''}>`:''}</td><td class="small mute">${[...new Set(imp)].join('、')||'—'}</td></tr>`;}).join('')}
-    </tbody></table></div><div class="small mute" style="margin-top:6px">名稱寫明濃度者（D10W、Dex 2.5%）自動判讀；「D/W」等請自行填入。混合液（如 D0.225s(500)+2pc 50% G/W）填入基礎液的 Dextrose % 與高濃度葡萄糖每 PC 的 mL 後，自動算混合濃度。內建：D0.225s＝5% 葡萄糖＋0.225% NaCl、50% G/W 每 PC 20 mL（灰字「內建」；自行填入會覆蓋）。拿到院內 PN 成分表後填入即可，電解質與滲透壓之後再加。</div></div>`;
+  const isPN=k=>rows.some(r=>r.pn&&r.pn.key===k),userDex=k=>prod[k]&&prod[k].dex!=null&&prod[k].dex!=='';
+  const autoDex=k=>tpnDexOf(Object.assign({},prod,{[k]:Object.assign({},prod[k]||{},{dex:''})}),k);
+  const pnNoSpec=k=>rows.some(r=>r.pn&&r.pn.key===k&&r.calc.vol.pn&&!(r.pn.spec&&r.pn.spec.Dex!=null));const need=keys.filter(k=>(isPN(k)&&pnNoSpec(k)&&autoDex(k)==null)||userDex(k)||(!isPN(k)&&autoDex(k)==null)),auto=keys.filter(k=>!need.includes(k));
+  const susp=k=>{if(!userDex(k))return '';const v=+prod[k].dex,m=String(k).match(/^\s*D\s*(0\.225|0\.45|0\.33|0\.9)\s*S/i);return (m&&Math.abs(v-+m[1])<1e-9)||(autoDex(k)!=null&&Math.abs(autoDex(k)-v)>0.05)?`<div class="small under">⚠ 填的 ${esc(prod[k].dex)}% 與名稱判讀的 ${autoDex(k)!=null?fmtN(+autoDex(k).toFixed(2))+'%':'—'} 不同${m?'（可能填成 NaCl 濃度）':''}；清空即改用自動值</div>`:'';};
+  const tbl=KS=>`<div class="tblwrap"><table class="tbl"><thead><tr><th>品項</th><th>AA %</th><th>Dextrose %</th><th>每 PC mL</th><th>流速換算的 AA %</th></tr></thead><tbody>
+    ${KS.map(k=>{const P=prod[k]||{};const imp=rows.filter(r=>r.pn&&r.pn.key===k&&r.calc.aaPct).map(r=>r.calc.aaPct.toFixed(2));
+      return `<tr><td>${esc(k)}${susp(k)}</td><td><input class="sm" style="width:80px" data-pnp="${esc(k)}|aa" value="${esc(P.aa??'')}" ${ro?'disabled':''}></td><td><input class="sm" style="width:80px" data-pnp="${esc(k)}|dex" value="${esc(P.dex??'')}" placeholder="${pnv({},k,'dex')!=null?'內建 '+pnv({},k,'dex'):tpnMix(k)?'由組成計算':/\bD\s*\d+\s*W\b|Dex\s*[\d.]+%|^[\d.]+\s*%\s*G\s*\/?\s*W$/i.test(k)?'依名稱':''}" ${ro?'disabled':''}>${(()=>{const c=tpnMixCalc(prod,k);if(!c)return '';const ov=P.dex!=null&&P.dex!=='';return `<div class="small ${c.pct!=null?'':'mute'}">${ov?`使用手動填的 ${esc(P.dex)}%；`:''}${c.pct!=null?`組成計算 <b>${c.pct.toFixed(2)}%</b>（葡萄糖 ${fmtN(+c.g.toFixed(1))} g／${fmtN(+c.v.toFixed(0))} mL）`:'缺：'+esc(c.miss.join('、'))}</div>`;})()}</td><td>${/G\s*\/?\s*W$/i.test(k)&&!tpnMix(k)?`<input class="sm" style="width:70px" data-pnp="${esc(k)}|pcml"  value="${esc(P.pcml??'')}" placeholder="${pnv({},k,'pcml')!=null?'內建 '+pnv({},k,'pcml'):'mL'}" ${ro?'disabled':''}>`:''}</td><td class="small mute">${[...new Set(imp)].join('、')||'—'}</td></tr>`;}).join('')}</tbody></table></div>`;
+  h+=`<div class="card"><h3>成分表 <span class="small mute">（所有病人共用；PN 與無法自動判讀的品項需填葡萄糖濃度，才能算 GIR）</span></h3>
+    ${need.length?tbl(need):'<div class="small mute">目前品項都可自動判讀。</div>'}
+    ${auto.length?`<details style="margin-top:8px"><summary class="small mute" style="cursor:pointer">自動判讀的品項（${auto.length}）：名稱寫明濃度、內建或由組成計算，通常不需填</summary>${tbl(auto)}</details>`:''}
+    ${drugs.length?`<details style="margin-top:6px"><summary class="small mute" style="cursor:pointer">藥物點滴（${drugs.length}）：依配法的稀釋液計算葡萄糖，不需填</summary><div class="small" style="margin-top:4px">${drugs.map(k=>{const d=ivfDrugDex(k);return `<div>${esc(k)}：${d!=null?`<b>${fmtN(+d.toFixed(2))}%</b>`:'<span class="under">醫囑未寫配法，GIR 不含此項</span>'}</div>`;}).join('')}</div></details>`:''}
+    <div class="small mute" style="margin-top:6px">名稱寫明濃度者（D10W、Dex 12.5%、(Dex13)）自動判讀；D0.225s、D0.45s 等內建葡萄糖 5%。混合液（如 D0.225s(500)+2pc 50% G/W）自動算混合濃度。藥物點滴依「in D5W x mL (total y mL)」計算。自行填入的數值會覆蓋自動值。</div></div>`;
   h+=feedCard(p);
   return h;
 }
 function tpnText(p){const R=tpnOf(p);if(!R)return '';return R.rows.map(r=>`${tFmt(r.t)} [${r.kind}] ${tpnLine(r)}${r.calc.total?`; total ${fmtN(+r.calc.total.toFixed(1))}/${r.calc.tdf?fmtN(+r.calc.tdf.toFixed(1)):'-'} mL`:''}`).join('\n');}
 function bindTPN(p,ro){
-  bindNut(p);
+  bindNut(p);bindGirCalc(p);
   if($('btnTpnSoap'))$('btnTpnSoap').onclick=()=>copyMsg(tpnSoapTxt(p).replace(/^# /,''),'已複製營養段落');
   if($('btnTpnCopy'))$('btnTpnCopy').onclick=()=>copyMsg(tpnText(p),'已複製時間軸');
   if(ro)return;
